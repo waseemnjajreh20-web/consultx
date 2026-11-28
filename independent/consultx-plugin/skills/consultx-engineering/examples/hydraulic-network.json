@@ -1,0 +1,23 @@
+{
+  "nodes": [
+    {
+      "id": "R",
+      "head_m": 50
+    },
+    {
+      "id": "J",
+      "elevation_m": 2,
+      "demand_lpm": 600
+    }
+  ],
+  "pipes": [
+    {
+      "id": "P",
+      "from": "R",
+      "to": "J",
+      "length_m": 100,
+      "inside_diameter_mm": 100,
+      "hazen_williams_c": 120
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "consultx-engineering",
+  "version": "1.3.0",
+  "description": "Independent Saudi fire and life safety engineering; SBC-first evidence and edition-gated NFPA, calculations and conceptual design.",
+  "author": {
+    "name": "ConsultX / WAO Engineering",
+    "url": "https://github.com/waseemnjajreh20-web/consultx"
+  },
+  "homepage": "https://github.com/waseemnjajreh20-web/consultx",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "ConsultX Engineering",
+        "developerName": "ConsultX / WAO Engineering",
+        "category": "Productivity",
+        "capabilities": [
+          "Interactive"
+        ],
+        "shortDescription": "Fire & life safety engineering",
+        "longDescription": "Arabic/English Saudi engineering. SBC is primary; NFPA only through applicable SBC referral with matching edition or an explicit user request. Evidence retrieval, calculations, drawing review and conceptual design. No external subscription. Engineer review required.",
+        "defaultPrompt": [
+          "Review my question against the applicable SBC first; use NFPA only with a verified referral or my explicit request.",
+          "Analyze the attached drawing, calculate preliminary requirements, and prepare a review report.",
+          "Create a conceptual fire protection layout from my supplied dimensions."
+        ],
+        "websiteURL": "https://www.consultx.app/",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  },
+  "repository": "https://github.com/waseemnjajreh20-web/consultx"
+}

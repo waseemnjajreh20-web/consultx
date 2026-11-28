@@ -1,0 +1,484 @@
+{
+  "version": "1.3.0",
+  "repository": "https://github.com/waseemnjajreh20-web/consultx",
+  "previous_repository_audit": {
+    "archive_sha256": "5d87fa954822406c94f987422a502ee50099e5cd4518559a8f5a02c6529b0d8b",
+    "canonical": {
+      "201": {
+        "chunks": 403,
+        "section_labels": 150,
+        "page_pending": 344,
+        "source_pages_present": 59
+      },
+      "801": {
+        "chunks": 1132,
+        "section_labels": 288,
+        "page_pending": 1060,
+        "source_pages_present": 72
+      }
+    }
+  },
+  "pdfs": [
+    {
+      "code": "201",
+      "edition": "2024",
+      "document_type": "CC",
+      "file": "SBC 201 2024 - Saudi General Building Code.pdf",
+      "sha256": "097285a1e8d00b5c47eee7f6abf6a0f2945453749f0edd266751d83174dabd5b",
+      "start": 1,
+      "end": 2200,
+      "page_count": 2200,
+      "nonempty_text_pages": 2199,
+      "numeric_printed_pages": 2172,
+      "roman_printed_pages": 21,
+      "image_review_pages": 125,
+      "short_text_pages": 125
+    },
+    {
+      "code": "401",
+      "edition": "2024",
+      "document_type": "CR",
+      "file": "SBC 401 2024 - The Saudi Electrical Code.pdf",
+      "sha256": "dfea41c7bd57b2010af5880fc37b94091c0b4c2418aca85772ebbc64a07d44fc",
+      "start": 1,
+      "end": 772,
+      "page_count": 772,
+      "nonempty_text_pages": 771,
+      "numeric_printed_pages": 734,
+      "roman_printed_pages": 31,
+      "image_review_pages": 37,
+      "short_text_pages": 37
+    },
+    {
+      "code": "501",
+      "edition": "2024",
+      "document_type": "CC",
+      "file": "SBC 501 2024 - The Saudi Mechanical Code.pdf",
+      "sha256": "2b8708c3182f626c62db914b13d5c66cedae205931e4870251832a769ee8b1f3",
+      "start": 1,
+      "end": 695,
+      "page_count": 695,
+      "nonempty_text_pages": 694,
+      "numeric_printed_pages": 679,
+      "roman_printed_pages": 9,
+      "image_review_pages": 28,
+      "short_text_pages": 28
+    },
+    {
+      "code": "801",
+      "edition": "2024",
+      "document_type": "CC",
+      "file": "SBC 801 2024 - The Saudi Fire Protection Code.pdf",
+      "sha256": "4facf4d0cfcd78122514fc6d2220d666c32c2a70fa9d347cea10036984a12e12",
+      "start": 1,
+      "end": 2061,
+      "page_count": 2061,
+      "nonempty_text_pages": 2060,
+      "numeric_printed_pages": 2031,
+      "roman_printed_pages": 23,
+      "image_review_pages": 92,
+      "short_text_pages": 92
+    },
+    {
+      "code": "EDU",
+      "edition": "2022",
+      "document_type": "GUIDANCE",
+      "file": "‎⁨3-مباني التعليم⁩.pdf",
+      "sha256": "3a9aa441c63710e977a052f12b317cef8d3099e99dbe1bb421c360d6e5eda663",
+      "start": 1,
+      "end": 44,
+      "page_count": 44,
+      "nonempty_text_pages": 44,
+      "numeric_printed_pages": 0,
+      "roman_printed_pages": 0,
+      "image_review_pages": 44,
+      "short_text_pages": 36
+    }
+  ],
+  "total_pages": 13144,
+  "coverage_note": "All PDF ordinals across 23 supplied source documents are indexed, including 16 NFPA standard-edition documents and 2 non-normative supporting handbooks. NFPA 72-2022 has image-only locators; 72-2019 has native extracted text. Counts are from the actual local PDFs, not proof of publisher completeness, authenticity, adoption, correctness, amendments or rights.",
+  "previous_missing_pdf_ranges_now_present": {
+    "201": [
+      1251,
+      1500
+    ],
+    "801": [
+      1201,
+      1400
+    ]
+  },
+  "education_guide": {
+    "year": "2022",
+    "kind": "SUPPLEMENTARY_GUIDANCE",
+    "private_original": "private_sources/education-guide-2022.pdf",
+    "text_quality": "Arabic native extraction largely unreliable; indexed by visually inspected table of contents; inspect original page visually. Do not cite extracted digits or infer requirements."
+  },
+  "source_rights": "User-supplied copies; authenticity, reproduction and distribution permissions not independently verified. Do not publish or share private builds unless authorized.",
+  "nfpa_sources": [
+    {
+      "standard": "2",
+      "edition": 2020,
+      "file": "NFPA 2-2020.pdf",
+      "title": "Hydrogen technologies",
+      "sha256": "992cd660f3a3c54e7c74bbc5369e3c5cd9f165052ee062a04f9c165b7a297727",
+      "page_count": 242,
+      "nonempty_text_pages": 242,
+      "searchable_text_pages": 241,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 144,
+      "extraction_method": "POPPLER",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "11",
+      "edition": 2021,
+      "file": "NFPA 11-2021.pdf",
+      "title": "Low-, medium-, and high-expansion foam",
+      "sha256": "1c818253bc39745904285306c34f88d11fb4b9f1c042c99e1ab275259a22a470",
+      "page_count": 178,
+      "nonempty_text_pages": 174,
+      "searchable_text_pages": 173,
+      "image_or_sparse_pages": 5,
+      "printed_labels_detected": 136,
+      "extraction_method": "POPPLER",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "13",
+      "edition": 2019,
+      "file": "NFPA 13 _2019_.pdf",
+      "title": "Sprinkler systems",
+      "sha256": "2910cfc24a4cc906ae0a2581ecb32510c57504aecd5d67f0f6e13a391d562e0e",
+      "page_count": 573,
+      "nonempty_text_pages": 573,
+      "searchable_text_pages": 572,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 537,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "13",
+      "edition": 2022,
+      "file": "NFPA 13-2022.pdf",
+      "title": "Sprinkler systems",
+      "sha256": "460ce3798a98a27a5d013a3dcfec9d4c0cf918692b6b028db89b38573c548fdc",
+      "page_count": 622,
+      "nonempty_text_pages": 618,
+      "searchable_text_pages": 618,
+      "image_or_sparse_pages": 4,
+      "printed_labels_detected": 522,
+      "extraction_method": "POPPLER",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "16",
+      "edition": 2019,
+      "file": "NFPA 16 _2019_.pdf",
+      "title": "Foam-water systems",
+      "sha256": "f5ee61d1efa692671f6a25fba270f3c62f83ccf916e183512a949ed3d5b1700f",
+      "page_count": 51,
+      "nonempty_text_pages": 51,
+      "searchable_text_pages": 50,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 44,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "20",
+      "edition": 2025,
+      "file": "NFPA 20 - 2025.pdf",
+      "title": "Stationary fire pumps",
+      "sha256": "9427c1142eda3da136dd5533fd08db45ac94a71d74b3c0df4ff055179b251b25",
+      "page_count": 219,
+      "nonempty_text_pages": 214,
+      "searchable_text_pages": 214,
+      "image_or_sparse_pages": 5,
+      "printed_labels_detected": 182,
+      "extraction_method": "POPPLER",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "22",
+      "edition": 2018,
+      "file": "NFPA 22 (2018).pdf",
+      "title": "Private fire water tanks",
+      "sha256": "672cdc2e652325f6c35c5eebbfc4b1ad7d2ed69ee26b3d9681aa4ef22e5446bc",
+      "page_count": 93,
+      "nonempty_text_pages": 93,
+      "searchable_text_pages": 92,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 86,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "30",
+      "edition": 2018,
+      "file": "NFPA 30-18.pdf",
+      "title": "Flammable and combustible liquids",
+      "sha256": "904fb72e2d5ed1c279700f1999b055532f133d8c18ee4bc417d0e095b6704e41",
+      "page_count": 167,
+      "nonempty_text_pages": 166,
+      "searchable_text_pages": 166,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 160,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "30A",
+      "edition": 2018,
+      "file": "NFPA 30A-18.pdf",
+      "title": "Fuel dispensing and repair garages",
+      "sha256": "1047add020833ffce744001c8b1f9607d5f495950261bbebd56b9a4d6baaa47c",
+      "page_count": 52,
+      "nonempty_text_pages": 51,
+      "searchable_text_pages": 51,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 45,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "34",
+      "edition": 2018,
+      "file": "NFPA 34 (2018).pdf",
+      "title": "Dipping, coating and printing",
+      "sha256": "2c8b7f31351f7333393b5227cde3f9e6894feaae09fd9436cd3d929a23d48560",
+      "page_count": 44,
+      "nonempty_text_pages": 44,
+      "searchable_text_pages": 43,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 37,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "37",
+      "edition": 2018,
+      "file": "NFPA 37-18.pdf",
+      "title": "Stationary engines and gas turbines",
+      "sha256": "87b85564a2e735a4cffac996c4bfe8dad5539e92eb4f025dc2261c94c0795b92",
+      "page_count": 37,
+      "nonempty_text_pages": 37,
+      "searchable_text_pages": 36,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 30,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "51",
+      "edition": 2018,
+      "file": "NFPA 51-18.pdf",
+      "title": "Oxygen-fuel gas systems",
+      "sha256": "f4bd7d60e3c1964caf58c01dface594b883785dec60bea022eedb100f734e5c0",
+      "page_count": 29,
+      "nonempty_text_pages": 28,
+      "searchable_text_pages": 28,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 22,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "72",
+      "edition": 2019,
+      "file": "NFPA 72 _2019_.pdf",
+      "title": "Fire alarm and signaling",
+      "sha256": "70eb49a399338465ee5d68fc65fb0f07ac3bc5d2796ecb546f696e6d6d2368ae",
+      "page_count": 418,
+      "nonempty_text_pages": 417,
+      "searchable_text_pages": 417,
+      "image_or_sparse_pages": 1,
+      "printed_labels_detected": 411,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "72",
+      "edition": 2022,
+      "file": "NFPA_72_2022_National_Fire_Alarm_&_Signalling_Code_unlocked.pdf",
+      "title": "Fire alarm and signaling",
+      "sha256": "141177cf5b26fbc3e81d37de47b8681f2c43092d8c0548a1383e9d6f6d56f40d",
+      "page_count": 440,
+      "nonempty_text_pages": 0,
+      "searchable_text_pages": 0,
+      "image_or_sparse_pages": 440,
+      "printed_labels_detected": 46,
+      "extraction_method": "PYMUPDF",
+      "status": "IMAGE_ONLY",
+      "visual_toc_pdf_pages": [
+        21,
+        22
+      ],
+      "visual_header_targets_verified": 46
+    },
+    {
+      "standard": "101",
+      "edition": 2024,
+      "file": "NFPA 101-2024.pdf",
+      "title": "Life safety",
+      "sha256": "7bc8d927660e8b97b64dc7b8f1a26b61987f04d15672f8bf784e8fe5602ce025",
+      "page_count": 602,
+      "nonempty_text_pages": 599,
+      "searchable_text_pages": 599,
+      "image_or_sparse_pages": 3,
+      "printed_labels_detected": 383,
+      "extraction_method": "POPPLER",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    },
+    {
+      "standard": "170",
+      "edition": 2018,
+      "file": "NFPA 170-18.pdf",
+      "title": "Fire safety and emergency symbols",
+      "sha256": "4f8ee463d92a7f1609717dfeb8d0ec143cc9d26f7ab85151555c2fe8f9fe02d0",
+      "page_count": 80,
+      "nonempty_text_pages": 80,
+      "searchable_text_pages": 77,
+      "image_or_sparse_pages": 3,
+      "printed_labels_detected": 73,
+      "extraction_method": "PYMUPDF",
+      "status": "PAGE_TEXT_UNVERIFIED"
+    }
+  ],
+  "nfpa_pages_total": 3847,
+  "nfpa_searchable_text_pages": 3377,
+  "sbc_and_guide_pages": 5772,
+  "nfpa_policy": "SBC_FIRST; NFPA content only for verified applicable referral with exact edition, or explicit user request as separate analysis.",
+  "direct_referral_candidates": 165,
+  "nfpa_originals": "Full private build includes the earlier NFPA 72-2022 scan; compact omits it. Other original NFPA PDFs and supporting handbooks remain with user. Public excludes corpus and private PDFs.",
+  "edition_table_candidates": {
+    "13": {
+      "201": [
+        2013
+      ],
+      "801": [
+        2019
+      ]
+    },
+    "20": {
+      "201": [
+        2013
+      ],
+      "801": [
+        2013
+      ]
+    },
+    "22": {
+      "801": [
+        2013
+      ]
+    },
+    "30": {
+      "201": [
+        2012
+      ],
+      "801": [
+        2012
+      ]
+    },
+    "30A": {
+      "501": [
+        2015
+      ],
+      "801": [
+        2015
+      ]
+    },
+    "34": {
+      "801": [
+        2015
+      ]
+    },
+    "37": {
+      "501": [
+        2015
+      ]
+    },
+    "51": {
+      "801": [
+        2013
+      ]
+    },
+    "72": {
+      "201": [
+        2013
+      ],
+      "501": [
+        2013
+      ],
+      "801": [
+        2019
+      ]
+    },
+    "101": {
+      "201": [
+        2015
+      ],
+      "801": [
+        2021
+      ]
+    },
+    "170": {
+      "201": [
+        2015
+      ],
+      "801": [
+        2015
+      ]
+    },
+    "2": {
+      "801": [
+        2020
+      ]
+    },
+    "16": {
+      "201": [
+        2015
+      ],
+      "801": [
+        2015
+      ]
+    },
+    "11": {
+      "201": [
+        2010
+      ],
+      "801": [
+        2010
+      ]
+    }
+  },
+  "catalog_clause_candidates": 186,
+  "supporting_sources": [
+    {
+      "source_id": "CFI-I",
+      "edition": 2022,
+      "file": "Fire inspector I handbook ✔️.pdf",
+      "title": "Fire Inspector I Candidate Handbook",
+      "sha256": "d98d83adeefaf825d4eb6010042a2f944b9b245230fc92ce82bb0b9aff219c8d",
+      "page_count": 61,
+      "searchable_text_pages": 57,
+      "printed_labels_detected": 60,
+      "role": "CERTIFICATION_AND_TRAINING_ONLY"
+    },
+    {
+      "source_id": "FPH",
+      "edition": 2008,
+      "file": "Fire Protection®️ Handbook-20 ED_ 2008.pdf",
+      "title": "Fire Protection Handbook, 20th edition",
+      "sha256": "d5a999c84bac037d8235bd84d7fe28a787d85cf1e6605134bc3ddf3b036c00f1",
+      "page_count": 3464,
+      "searchable_text_pages": 3462,
+      "printed_labels_detected": 1759,
+      "role": "HISTORICAL_ENGINEERING_BACKGROUND_ONLY"
+    }
+  ],
+  "supporting_pages_total": 3525,
+  "supporting_searchable_text_pages": 3519,
+  "supporting_policy": "CFI-I candidate handbook (2022) training only; FPH (2008) historical engineering background only. Retrieve only after explicit user request for the named source; never a substitute for SBC or adopted NFPA text."
+}

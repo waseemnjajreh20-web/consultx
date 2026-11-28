@@ -1,0 +1,16 @@
+{
+  "operation": "tree",
+  "inputs": {
+    "source": "supply",
+    "inlet_pressure_bar": 4,
+    "nodes": [
+      {"id": "supply", "elevation_m": 0, "demand_lpm": 0},
+      {"id": "junction", "elevation_m": 5.5, "demand_lpm": 120},
+      {"id": "terminal", "elevation_m": 5.5, "demand_lpm": 120}
+    ],
+    "pipes": [
+      {"from": "supply", "to": "junction", "length_m": 20, "inside_diameter_mm": 100, "hazen_williams_c": 120},
+      {"from": "junction", "to": "terminal", "length_m": 10, "inside_diameter_mm": 50, "hazen_williams_c": 120}
+    ]
+  }
+}

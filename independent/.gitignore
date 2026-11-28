@@ -1,0 +1,13 @@
+**/__pycache__/
+**/*.pyc
+**/references/corpus/
+*.zip
+*.zip.sha256
+.env*
+**/references/private_sources/
+*.pdf
+
+**/corpus/
+**/private_sources/
+*.pdf
+*.jsonl
