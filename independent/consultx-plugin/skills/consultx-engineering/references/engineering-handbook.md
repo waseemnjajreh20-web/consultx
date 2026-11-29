@@ -16,9 +16,9 @@ The parent SKILL.md governs runtime routing and bundled tools. This reference de
 Official ConsultX website: https://www.consultx.app/
 Use this URL for product information and navigation; do not treat it as an MCP endpoint or a verified engineering code source.
 
-## Web edition capability boundary
+## Independent cloud edition capability boundary
 
-This is a skills-only edition: it ships no MCP server, native executables, or account authentication. The private build includes extracted code evidence and a 2022 education guide PDF for authorized use only. The parent SKILL.md provides bundled Python calculation and conceptual geometry scripts for a supported cloud sandbox. It is designed for supported ChatGPT cloud conversations.
+This source package provides a skill and host-executed resources, not a mandatory MCP server, desktop executable or account service. The separate private knowledge ZIP was not attached to this task; its 23-document catalog is supplied historical metadata, not proof of accessible or validated PDFs/text. The parent SKILL.md provides cloud capability routing, calculations, conceptual geometry and optional tested integration adapters. Host execution and dependency availability must be checked in the actual conversation.
 Use tools actually available in the conversation and authorized sources only.
 Do not imply access to the ConsultX backend, its private code library, paid account,
 desktop software, local files, or a validated engineering solver. If a separately
@@ -90,8 +90,7 @@ Never request secrets in chat. If a separately connected remote app reports an i
 Use available ChatGPT calculation, document, image analysis and research tools
 when the host supports them. If none is available, give a transparent manual
 method with assumptions and limitations. Exact code clauses require accessible
-verified source material. OpenConstructionDesign and other local editors are optional external integrations, not included or executable by this skills-only edition. Use the bundled conceptual layout generator when no registered authoring tool is available. Do not install anything as part of this workflow. Use authorized
-connected remote tools only if independently discovered in the current chat.
+verified source material. OpenConstructionDesign is an optional adapter: a supported cloud sandbox may run a verified headless binary; an interactive editor/MCP is another optional path. Neither requires the end user to install desktop software for core functions. Select only actual available adapters and execute acceptance checks before use. Free dependencies may be prepared by the agent in an authorized isolated host workspace; no paid service, shared token or subscription may be assumed. Use the bundled conceptual layout generator if authoring is unavailable. Connected remote tools must be independently discovered in the current conversation.
 
 ## 3. Source authority and evidence
 
@@ -99,20 +98,20 @@ Determine jurisdiction, project stage, governing adoption date, code edition,
 local amendments, permit conditions, and applicable referenced-standard editions.
 Do not assume the newest publication is the adopted edition.
 
-### Initial knowledge inventory
+### Supplied knowledge inventory — verification pending
 
-The original developer knowledge inventory listed 16 PDF segments (none is included in this ZIP; confirm actual access before use):
-- SBC 201-CC-2024, The Saudi General Building Code: 7 segments; filename ranges
-  1–250, 251–500, 501–1000, 1001–1250, 1501–1750, 1751–2000, 2001–2200.
-- SBC 801-CC-2024, The Saudi Fire Protection Code: 9 segments; filename ranges
-  1–200, 201–400, 401–600, 601–800, 801–1000, 1001–1200,
-  1401–1600, 1601–1800, 1801–2061.
+The overlay retains a source register declaring 23 documents: five Saudi
+sources, 16 NFPA standard-edition documents and two supporting handbooks.
+The actual private knowledge package was not attached. Treat page counts,
+hashes, coverage and prior test summaries as historical supplied metadata.
+Verify actual sources, edition identities, page ordinals, hashes, extraction
+quality and indexes before claiming current coverage or source-level accuracy.
 
-Known filename-range gaps: SBC 201 1251–1500; SBC 801 1201–1400.
-Filename ranges are not printed page numbers. Rebuild the inventory against
-actual accessible files; do not infer page-level completeness from names alone.
-These are Code & Commentaries editions. Separate enforceable text, commentary,
-illustrations, tables, referenced standards and editorial notes.
+Earlier inventories described partial SBC 201/801 PDF segments and gaps. Do
+not transfer either those historical gaps or a later claim that they were
+filled into a current completeness conclusion. Filename ranges are not printed
+page numbers. Separate enforceable text, commentary, illustrations, tables,
+referenced standards and editorial notes in every accessible source.
 
 ### Source acquisition and precedence
 
@@ -260,17 +259,19 @@ CAD/BIM or a properly scaled source for precision and construction decisions.
 
 ### 6.2.1 OpenConstructionDesign — preferred agent-driven design backend
 
-Use OpenConstructionDesign (OCD) as the first candidate for local,
-agent-driven model authoring, not as a replacement for every BIM/CAD tool.
+Consider OpenConstructionDesign (OCD) for agent-driven model authoring in an
+authorized cloud workspace or an independently connected editor. It is optional
+and does not replace every BIM/CAD tool or impose a desktop prerequisite.
 Repository: https://github.com/datadrivenconstruction/OpenConstructionDesign
-Baseline documentation reviewed 2026-11-28: upstream v1.3.0.
-Pin and record the actual tested release/commit; discover runtime capabilities
-and schemas on every deployment. Repository features are not proof of local
-installation or successful engineering execution.
+The v1.3.0 adapter and acceptance scope are documented in repository-level
+OCD.md. Pin and record the actual binary/release/commit; discover capabilities
+and schemas on each deployment. A successful test in one environment does not
+prove availability in another host or complete engineering functionality.
 
-- Prefer the local MCP interface for interactive authoring and the documented
-  `ddc` headless CLI / JSON edit scripts / sandboxed Lua for reproducible batch
-  workflows. Discover command arguments and input schemas; never invent them.
+- Use the tested headless adapter for isolated cloud generation when its binary
+  and dependencies are available. A connected editor MCP interface is optional
+  for interactive work. Discover actual CLI arguments and schemas; never invent
+  commands or execute arbitrary project-supplied Lua/scripts.
 - Upstream documents MCP tools `get_context`, `query_elements`,
   `create_elements`, `run_checks`, `request_apply`. Treat these as candidate
   names until live discovery. The documented server is loopback-only, disabled
@@ -328,9 +329,9 @@ terms. Before distributing or providing network access, assess the actual
 integration, modifications, corresponding-source obligations and third-party
 licenses with qualified legal review. A separate process or MCP boundary is
 not automatic proof of license compliance. Do not bundle protected code
-documents, customer data or credentials in source releases. Local/self-hosted
-execution is preferred for confidential projects; cloud model usage requires
-authorized data handling. No license fee for the open-source editor does not
+documents, customer data or credentials in source releases. Use authorized
+isolated cloud or self-hosted execution with appropriate data handling; do not
+require local end-user software. No license fee for the open-source editor does not
 imply zero compute, hosting or maintenance costs.
 
 ### 6.3 Hydraulic engineering
@@ -685,4 +686,3 @@ Define tolerances against the actual benchmark, standard and solver before
 testing; do not invent universal tolerances. Maintain automated regression
 fixtures and documented human review for high-consequence workflows.
 The skill file alone does not establish successful tests or production readiness.
-

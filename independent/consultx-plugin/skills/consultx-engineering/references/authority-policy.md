@@ -1,52 +1,77 @@
-# SBC-first authority and NFPA decision policy (v1.3.0)
+# SBC-first authority and NFPA decision policy — v1.3.0
 
-## Decision matrix
-| Situation | Action |
+The Saudi Building Code is the primary governing technical reference for Saudi
+projects, subject to applicable laws, adoption instruments, local amendments
+and established AHJ/project conditions. Determine the actual adopted edition;
+publication date alone does not establish adoption.
+
+| Situation | Required action |
 |---|---|
-| Saudi project, no explicit NFPA request | Retrieve applicable SBC first; no NFPA text by default. |
-| NFPA appears in commentary, bibliography, index or reference catalog only | Not sufficient permission. Identify actual normative SBC clause. |
-| Applicable SBC clause expressly refers to NFPA | Check scope, exceptions, referring code's listed edition, and amendments; retrieve only the referred edition. |
-| Referring edition missing | Report exact gap; do not use newer/older NFPA as a substitute. |
-| Several referring codes list different editions | Establish applicable provision/jurisdiction/AHJ; do not choose automatically. |
-| User explicitly asks to use NFPA | Retrieve requested edition or identify available edition; label analysis as separate from Saudi compliance. |
-| User explicitly says SBC only | Do not retrieve NFPA text; describe any referral as an unresolved dependency. |
-| NFPA scan or weak text extraction | Visual source review required; never infer a requirement from a TOC or corrupt digits. |
+| Saudi project without explicit NFPA request | Retrieve applicable SBC first; deny NFPA text by default. |
+| NFPA appears only in commentary, bibliography, catalog or reference table | Locate an actual applicable normative SBC referral; the mention alone is insufficient. |
+| Applicable normative SBC provision expressly refers to NFPA | Verify clause, scope, exceptions, referring code edition and exact referenced edition before retrieval. |
+| Referred edition missing or unverified | Report the exact gap; never substitute another edition automatically. |
+| Different SBC provisions/codes reference different editions | Resolve applicability and AHJ basis; preserve editions separately. |
+| User expressly requests NFPA analysis | Respect the requested standard/edition; label separate from Saudi compliance. |
+| User says SBC only, merely mentions NFPA or asks whether SBC refers to it | Do not treat this as NFPA authorization. |
+| Image-only, corrupt OCR or TOC locator | Inspect authorized original pages; infer no requirements or quotations from locators. |
+| Handbook or education guide supplies similar guidance | Keep non-normative; do not use it to replace missing code or editions. |
 
-The reference-table rows and direct-referral edges are automatically extracted
-candidates, not a legal determination. Their existence does not establish
-scope or adoption. Verify exact wording and exceptions in original source.
-The router is a workflow guard, not an access-control or security boundary.
-Do not bypass it through another search or manual reading.
+## Permission paths
 
-## Required citation record
-- Governing Saudi code, edition, document type (CC/CR), applicable clause,
-  original PDF ordinal, printed page if verified, and evidence status.
-- If NFPA is used: permission basis (SBC_REFERRAL or EXPLICIT_USER_REQUEST),
-  referring clause and extent of incorporation, referenced edition,
-  supplied edition, NFPA clause/page and source identity.
-- Separate mandatory provisions from commentary, informative annexes,
-  guidance, engineering assumptions, and user-requested alternate criteria.
-- Check applicable amendments, errata and TIA before issuing a consequential
-  result. No claim these copies are authenticated, current, or legally adopted.
-- When evidence is missing or mismatched, explicitly report this; do not
-  fabricate quotations or silently resolve conflicting editions.
-- All consequential findings: ENGINEER_REVIEW_REQUIRED; NOT APPROVED.
+`SBC_REFERRAL` requires an applicable normative provision that explicitly refers
+to the standard. Preserve the exact referral chain and scope. A candidate index
+is only a search aid. Confirm the original wording, boundaries and exceptions
+before attesting applicability. Further NFPA-to-NFPA references also need a
+verified incorporation basis and exact edition; no automatic traversal.
 
-## Standard-lookup cautions
-The 2024 SBC reference-table candidates are not the same as the 16 NFPA
-standard-edition documents supplied. The candidate index covers inspected SBC 201/801/501
-NFPA table ranges and candidate direct references in SBC 201/401/501/801
-page text. It is not exhaustive; 401 reference-table coverage is unverified.
-A negative result is not a finding of absence. If a direct candidate exists
-without a table row, verify edition from an authorized original before use.
+`EXPLICIT_USER_REQUEST` requires the actual user's express NFPA request. Preserve
+its words and scope. If the edition is ambiguous, identify the available choice
+or seek clarification before consequential use. This permission does not make
+NFPA the governing reference for Saudi compliance. Do not rewrite a user's
+message to manufacture authorization. There is no third automatic path.
 
-Use the private source collection only where authorized. Protected PDF files
-and extracted text must not be published publicly. No source redistribution
-rights were independently verified.
+The router is a workflow guard, not an authorization or file-security boundary.
+Do not bypass it through direct readers or alternate tools. Keep source files
+private using actual storage/access controls. Missing coverage and negative
+searches remain unresolved; they are not findings that no requirement exists.
+
+## Citation and classification requirements
+
+Retain governing Saudi code, exact edition and document type (CC/CR), clause,
+PDF ordinal, printed page if verified, source hash, verification status and
+applicability. NFPA results additionally require the permission basis,
+referring clause and scope where applicable, referenced/requested edition,
+retrieved edition, NFPA clause/page and source identity.
+
+Classify mandatory provisions separately from commentary, informative annexes,
+figures, guidance, engineering assumptions and user-requested alternate criteria.
+Verify tables, figures, signs, units, exceptions and relevant errata/TIA against
+authorized originals. Never invent quotations or resolve an edition conflict
+silently. Use null for unknown metadata and label paraphrases explicitly.
+
+## Available evidence in this source release
+
+The separate private knowledge ZIP was not attached to this development task.
+The overlay's `source-audit.json` and `validation.json` are retained supplied
+historical metadata. They do not prove current access, full coverage, source
+hash/page-count verification, legal adoption or redistribution rights for the
+23 declared sources. Exact private-library validation remains pending access
+to authorized originals and database files.
+
+Restricted PDFs and full extracted text must stay out of public repositories,
+release packages, logs and external transfers unless redistribution permission
+covering that material has been established. Access permission alone is not
+redistribution permission.
 
 ## Non-normative supporting documents
-The 2008 Fire Protection Handbook and 2022 Fire Inspector I Candidate
-Handbook are not a third permission path to NFPA or SBC compliance.
-Use only on an explicit user request for the named handbook, as dated
-background/training. Never use handbook excerpts, sample exams, diagrams or
-quoted standards to establish code requirements or to replace missing editions.
+
+The Fire Protection Handbook (20th edition, 2008) and Fire Inspector I Candidate
+Handbook (2022) are dated engineering background/training. Retrieve only on an
+explicit user request for the named source. Their quoted standards, examples
+and diagrams cannot establish governing requirements, replace a missing
+referred edition or create a new NFPA authorization path.
+
+Apply `ENGINEER_REVIEW_REQUIRED` and `NOT_APPROVED` to consequential advisory
+findings. A passing retrieval guard, calculation or package test does not
+certify engineering compliance or AHJ acceptance.

@@ -1,4 +1,4 @@
-import json,tempfile,unittest,sys
+import hashlib,json,tempfile,unittest,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import reference_router as r
@@ -17,6 +17,15 @@ class RouterTests(unittest.TestCase):
         row=dict(family="NFPA",standard=n,edition=y,source_file="fixture.pdf",source_sha256=r.SCAN72_SHA256 if n=="72" else "fixture",pdf_page=1,printed_page="test",text=text,
                  text_quality="EXTRACTED_TEXT_VISUAL_VERIFICATION_REQUIRED" if text else "IMAGE_ONLY_VISUAL_REVIEW_REQUIRED",page_kind="BODY_OR_FRONT_MATTER")
         (self.c/f"NFPA{n}-{y}.jsonl").write_text(json.dumps(row)+"\n")
+    def verify_referral(self):
+        text="903.3.1.1 Synthetic systems. Systems shall be designed in accordance with NFPA 13."
+        row=dict(code="801",edition="2024",source_file="synthetic-sbc.pdf",original_pdf_page=1,text=text,
+                 source_sha256="a"*64,text_sha256=hashlib.sha256(text.encode()).hexdigest())
+        (self.c/"SBC801-2024.jsonl").write_text(json.dumps(row)+"\n")
+        self.index["verified_referrals"]=[dict(code="801",section="903.3.1.1",standard="13",sbc_edition="2024",nfpa_edition=2019,
+            source_file=row["source_file"],pdf_page=1,source_sha256=row["source_sha256"],text_sha256=row["text_sha256"],normative_quote=text,
+            verification_status="VERIFIED_NORMATIVE_REFERRAL",reviewer="Synthetic fixture reviewer",reviewed_at="2026-11-28")]
+        self.save()
     def route(self,**kw):
         return r.route("13","sprinkler spacing",corpus=self.c,**kw)
     def referral(self,**kw):
@@ -63,6 +72,7 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(self.referral()["status"],"SBC_SCOPE_AND_EDITION_REVIEW_REQUIRED")
     def test_matched_edition_retrieval(self):
         self.source("13",2019)
+        self.verify_referral()
         a=self.referral(applicability_confirmed=True)
         self.assertEqual((a["status"],a["selected_edition"]),("RESULTS",2019))
     def test_conflicting_same_code_rows(self):
@@ -97,6 +107,7 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(self.route(mode="explicit",user_request="Use NFPA 13")["status"],"EDITION_SELECTION_REQUIRED")
     def test_matched_edition_is_not_latest(self):
         self.source("13",2019)
+        self.verify_referral()
         result=self.referral(applicability_confirmed=True)
         self.assertEqual(result["selected_edition"],2019)
         self.assertEqual(result["available_editions"],[2019,2022])
@@ -107,4 +118,24 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(result["status"],"RESULTS")
         self.assertEqual(result["selected_edition"],2019)
         self.assertIn("excerpt",result["results"][0])
+    def test_candidates_and_checkbox_not_normative_verification(self):
+        self.source("13",2019)
+        self.assertEqual(self.referral(applicability_confirmed=True)["status"],"SBC_NORMATIVE_REFERRAL_VERIFICATION_REQUIRED")
+    def test_tampered_verification_cannot_authorize(self):
+        self.source("13",2019);self.verify_referral()
+        self.index["verified_referrals"][0]["source_sha256"]="b"*64;self.save()
+        self.assertEqual(self.referral(applicability_confirmed=True)["status"],"SBC_NORMATIVE_REFERRAL_VERIFICATION_REQUIRED")
+    def test_false_string_scope_cannot_authorize(self):
+        self.source("13",2019);self.verify_referral()
+        self.assertEqual(self.referral(applicability_confirmed="false")["status"],"SBC_SCOPE_AND_EDITION_REVIEW_REQUIRED")
+    def test_invalid_review_metadata_cannot_authorize(self):
+        self.source("13",2019);self.verify_referral()
+        self.index["verified_referrals"][0]["reviewed_at"]="unverified";self.save()
+        self.assertEqual(self.referral(applicability_confirmed=True)["status"],"SBC_NORMATIVE_REFERRAL_VERIFICATION_REQUIRED")
+    def test_wrong_sbc_edition_does_not_authorize(self):
+        self.source("13",2019);self.verify_referral()
+        self.assertFalse(self.referral(applicability_confirmed=True,sbc_edition="2018")["results"])
+    def test_nfpa_table_caption_retrieval(self):
+        self.source("13",2022,"Table 7.1.2\nSYNTHETIC SPRINKLER SPACING\nExample only.")
+        self.assertTrue(r.route("13","Table 7.1.2",mode="explicit",user_request="Use NFPA 13 2022",corpus=self.c)["results"])
 if __name__=="__main__":unittest.main()

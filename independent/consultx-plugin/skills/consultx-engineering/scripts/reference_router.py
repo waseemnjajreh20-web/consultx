@@ -1,7 +1,7 @@
 """SBC-first referral gate and edition-aware NFPA evidence retrieval.
 Workflow guard, not an access-control boundary. All results need engineer review.
 """
-import argparse, collections, json, re, unicodedata
+import argparse, collections, datetime, hashlib, json, re, unicodedata
 from pathlib import Path
 import knowledge as sbc
 from import_nfpa import SOURCES, TOC72, TOC72_SECTIONS, TOC72_PDF_ORDINAL, SCAN72_SHA256
@@ -18,11 +18,13 @@ def number(n):
     return m[1].upper()
 def read_json(path,default):
     return json.loads(path.read_text(encoding="utf8")) if path.is_file() else default
-def complete_catalog(corpus=DEFAULT):
+def complete_catalog(corpus=DEFAULT,edition="2024"):
     """Read complete NFPA table rows across page breaks in the supplied 2024 PDFs.
     Row and section candidates are not proof of normative incorporation.
     """
     output={n:[] for n in SOURCES}
+    # Fixed PDF ordinals were supplied only for the original 2024 documents.
+    if str(edition)!="2024": return output
     ranges={"201":(2106,2109,"PCI"),"801":(1916,1920,"SBC"),"501":(675,676,"NSF")}
     row_start=re.compile(r"(?im)^[ \t]*0*(\d{1,4}[A-Z]?)[ \t]*[—–‒-][ \t]*(\d{4}|\d{2})[ \t]*(?:\n|$)")
     for code,(lo,hi,end_name) in ranges.items():
@@ -61,16 +63,16 @@ def complete_catalog(corpus=DEFAULT):
                        excerpt=excerpt,listed_clause_candidates=clauses,evidence_status="SBC_REFERENCE_TABLE_ROW_CANDIDATE"))
     return output
 
-def build_links(corpus=DEFAULT):
+def build_links(corpus=DEFAULT,edition="2024"):
     """Build candidate direct-provision edges and edition-table metadata.
     The automated candidate extraction is deliberately conservative. An absent
     edge is not proof of absence; review the actual SBC pages manually.
     """
     corpus=Path(corpus)
-    tables=complete_catalog(corpus)
+    tables=complete_catalog(corpus,edition)
     edges=[]
     for code in ("201","801","501","401"):
-        for row in sbc.evidence_pages(corpus,code):
+        for row in sbc.evidence_pages(corpus,code,edition):
             if row.get("page_kind") in ("CONTENTS","INDEX","BIBLIOGRAPHY","REFERENCED_STANDARDS"):continue
             text=row["text"]
             if not STANDARDS.search(text):continue
@@ -114,15 +116,19 @@ def explicit_request(user_request,n):
     if re.search(r"(?:هل|whether|does|is there).{0,100}(?:يحيل|يشير|يذكر|references?|cites?|mentions?)",q,re.I):return False
     return bool(re.search(r"\b(?:use|apply|according to|per|compare|consult|analyze|analyse|review|explain|search|calculate|design|based on|what does|what is)\b|(?:استخدم|استعمل|اعتمد|حسب|بحسب|وفقا|وفق|قارن|ارجع|ابحث|اشرح|حلل|صمم|احسب|راجع|ماذا يقول|ماذا ينص|ما متطلبات|اريد|بدي)",q,re.I))
 def nfpa_pages(n,y,corpus=DEFAULT):
+    n=number(n);y=int(y)
     p=Path(corpus)/f"NFPA{number(n)}-{int(y)}.jsonl"
     if not p.is_file():return
     with p.open(encoding="utf8") as f:
         for line in f:
             if not line.strip():continue
             r=json.loads(line)
-            if r.get("family")=="NFPA" and r.get("standard")==n and r.get("edition")==y:
+            if r.get("family")=="NFPA" and str(r.get("standard"))==n and str(r.get("edition"))==str(y):
+                if r.get("text_sha256") and r["text_sha256"]!=hashlib.sha256(r["text"].encode("utf8")).hexdigest():
+                    raise ValueError("NFPA page text hash mismatch")
                 yield r
-def candidate_heading(ref,text):
+def candidate_heading(ref,text,label=None):
+    if label: return sbc.reference_anchor(ref,text,label)
     # Only relax whitespace inside dotted numeric identifiers for extraction artifacts.
     # It is a search candidate, not corrected text or a verified clause.
     patt=r"\s*".join(re.escape(c) for c in ref)
@@ -139,6 +145,8 @@ def retrieve(n,y,query,corpus=DEFAULT,limit=5,pdf_page=None,adjacent=0):
         out=[]
         for r in hits:
             a={k:v for k,v in r.items() if k!="text"}
+            a["quotation_status"]="UNVERIFIED_EXTRACTION_CANDIDATE"
+            a["content_classification"]="ANNEX_OR_NORMATIVE_STATUS_REVIEW_REQUIRED"
             if r["text_quality"].startswith("IMAGE"):a["excerpt"]="";a["visual_review_required"]=True
             else:a["excerpt"]=r["text"]
             out.append(a)
@@ -154,9 +162,9 @@ def retrieve(n,y,query,corpus=DEFAULT,limit=5,pdf_page=None,adjacent=0):
             printed,title=TOC72_SECTIONS[fullsection[1]]
             return {"status":"IMAGE_REVIEW_REQUIRED","results":[dict(standard=n,edition=y,section_hint=fullsection[1],topic=title,
                  printed_page_hint=f"72-{printed}",pdf_page_hint=TOC72_PDF_ORDINAL[printed],source_file=rows[0]["source_file"],
-                 evidence_status="VISUALLY_TRANSCRIBED_TOC_LOCATOR_ONLY",toc_pdf_pages=[21,22])],
+                 evidence_status="UPSTREAM_ATTESTED_LOCATOR_NOT_REVERIFIED",toc_pdf_pages=[21,22])],
                  "source_pdf":"references/private_sources/NFPA72-2022-scan.pdf",
-                 "warning":"Subsection start locator only; inspect actual printed header, clause and adjacent pages. No OCR or numerical evidence."}
+                 "warning":"Upstream subsection locator for the pinned hash, not reverified in this release; inspect actual printed header, clause and adjacent pages. No OCR or numerical evidence."}
         section=re.search(r"(?<![\d.])(\d{1,2})\.\d+",q)
         chapter=re.search(r"(?:chapter|الفصل)\s*(\d{1,2})",q)
         requested=(section or chapter)
@@ -169,10 +177,11 @@ def retrieve(n,y,query,corpus=DEFAULT,limit=5,pdf_page=None,adjacent=0):
         candidates.sort(key=lambda a:(-a[0],a[1]))
         return {"status":"IMAGE_REVIEW_REQUIRED","results":[dict(standard=n,edition=y,chapter=ch,topic=title,
                  printed_page_hint=f"72-{printed}",pdf_page_hint=TOC72_PDF_ORDINAL[printed],source_file=rows[0]["source_file"],
-                 evidence_status="VISUALLY_TRANSCRIBED_TOC_LOCATOR_ONLY",toc_pdf_pages=[21,22]) for _,printed,ch,title in candidates[:limit]],
+                 evidence_status="UPSTREAM_ATTESTED_LOCATOR_NOT_REVERIFIED",toc_pdf_pages=[21,22]) for _,printed,ch,title in candidates[:limit]],
                  "source_pdf":"references/private_sources/NFPA72-2022-scan.pdf",
-                 "warning":"Chapter start PDF ordinal matched to visible header in the supplied scan; inspect actual provision. No OCR or numeric clause evidence."}
+                 "warning":"Upstream chapter locator for the pinned hash, not reverified in this release; inspect the original header and provision. No OCR or numerical evidence."}
     refs=re.findall(r"(?<![\w.])(?:[a-z]\.)?\d{1,2}(?:\.\d+)+(?![\d.])",q)
+    label="table" if re.search(r"\btable\s+\d|(?:الجدول|جدول)\s+\d",q) else "figure" if re.search(r"\bfigure\s+\d|(?:الشكل|شكل)\s+\d",q) else None
     expanded=[en for en,ar in sbc.WORDS.items() if any(sbc.normalized(w) in q for w in ar)]
     terms=set(re.findall(r"[a-z][a-z-]{2,}",q+" "+" ".join(expanded)))-sbc.STOP-{"nfpa"}
     hits=[]
@@ -180,7 +189,7 @@ def retrieve(n,y,query,corpus=DEFAULT,limit=5,pdf_page=None,adjacent=0):
         if r["text_quality"].startswith("IMAGE"):continue
         if r["page_kind"]=="FRONT_MATTER":continue
         txt=r["text"]; low=sbc.normalized(txt)
-        anchors=[(x,candidate_heading(x,txt)) for x in refs];anchors=[(x,m) for x,m in anchors if m]
+        anchors=[(x,candidate_heading(x,txt,label)) for x in refs];anchors=[(x,m) for x,m in anchors if m]
         words=[t for t in terms if re.search(r"\b"+re.escape(t)+r"s?\b",low)]
         if refs and not anchors:continue
         if not refs and not words:continue
@@ -193,16 +202,47 @@ def retrieve(n,y,query,corpus=DEFAULT,limit=5,pdf_page=None,adjacent=0):
         start=max(0,center-160)
         hits.append((score,r["pdf_page"],{**{k:v for k,v in r.items() if k!="text"},"excerpt":txt[start:start+2400],
                      "matched_heading_candidates":[x for x,m in anchors],"matched_terms":words,
-                     "evidence_status":"NFPA_EDITION_SPECIFIC_UNVERIFIED_TEXT"}))
+                     "evidence_status":"NFPA_EDITION_SPECIFIC_UNVERIFIED_TEXT",
+                     "content_classification":"ANNEX_STATUS_REVIEW_REQUIRED" if r.get("page_kind")=="ANNEX_CANDIDATE" else "NORMATIVE_STATUS_REVIEW_REQUIRED",
+                     "quotation_status":"UNVERIFIED_EXTRACTION_CANDIDATE"}))
     hits.sort(key=lambda x:(-x[0],x[1]))
     return {"status":"RESULTS" if hits else "NO_MATCH","results":[r for _,_,r in hits[:limit]],
             "warning":"Inspect the original page, chapter, annex status, tables, figures, exceptions, errata and TIA. Text extraction may corrupt words or numbers."}
+def verify_referral(index,code,section,n,sbc_edition,nfpa_edition,corpus):
+    """Only a separately reviewed normative record pinned to current evidence qualifies.
+    This validates consistency; the reviewer attestation remains a human responsibility.
+    """
+    for item in index.get("verified_referrals",[]):
+        if not (item.get("code")==code and item.get("section")==section and item.get("standard")==n
+                and str(item.get("sbc_edition"))==sbc_edition and item.get("nfpa_edition")==nfpa_edition
+                and item.get("verification_status")=="VERIFIED_NORMATIVE_REFERRAL"
+                and isinstance(item.get("reviewer"),str) and item["reviewer"].strip()
+                and isinstance(item.get("reviewed_at"),str)):
+            continue
+        try: datetime.datetime.fromisoformat(item["reviewed_at"].replace("Z","+00:00"))
+        except ValueError: continue
+        for row in sbc.evidence_pages(corpus,code,sbc_edition):
+            if row.get("original_pdf_page")!=item.get("pdf_page") or row.get("source_file")!=item.get("source_file"): continue
+            if row.get("text_sha256")!=item.get("text_sha256"): continue
+            if row.get("source_type")=="COMMENTARY" or row.get("page_kind") in ("CONTENTS","INDEX","REFERENCED_STANDARDS","BIBLIOGRAPHY"): continue
+            quote=item.get("normative_quote","")
+            if not sbc.reference_anchor(section,quote) or not NORMATIVE.search(quote) or not REFERRAL.search(quote): continue
+            if "❖" in quote or not any(x.upper()==n for x in STANDARDS.findall(quote)): continue
+            if quote not in row["text"].split("❖",1)[0]: continue
+            mentions=[m for m in STANDARDS.finditer(quote) if m[1].upper()==n]
+            if not any(REFERRAL.search(quote[max(0,m.start()-230):m.start()]) for m in mentions): continue
+            checked=sbc.verify_quote(row,quote,item.get("source_sha256"))
+            if checked["status"]=="EXACT_EXTRACTION_QUOTE_MATCHED":
+                return {k:v for k,v in item.items() if k!="normative_quote"}
+    return None
+
 def route(n,query="",mode="sbc",user_request=None,sbc_code=None,sbc_section=None,
-          edition=None,applicability_confirmed=False,corpus=DEFAULT,limit=5,pdf_page=None,adjacent=0):
+          edition=None,applicability_confirmed=False,corpus=DEFAULT,limit=5,pdf_page=None,adjacent=0,sbc_edition="2024"):
     n=number(n); corpus=Path(corpus)
+    sbc_edition=sbc.selected_edition(sbc_code,sbc_edition)
     index=read_json(corpus/INDEX_NAME,{})
-    catalog=index.get("catalog",{}).get(n,[])
-    if not catalog:catalog=sbc.standard_catalog(n,corpus)["results"]
+    catalog=[x for x in index.get("catalog",{}).get(n,[]) if str(x.get("edition","2024"))==sbc_edition]
+    if not catalog and sbc_edition=="2024":catalog=sbc.standard_catalog(n,corpus)["results"]
     available=sorted({int(m.group(1)) for p in corpus.glob(f"NFPA{n}-*.jsonl")
                       if (m:=re.fullmatch(r"NFPA"+re.escape(n)+r"-(\d{4})\.jsonl",p.name))})
     result=dict(standard="NFPA "+n,mode=mode,available_editions=available,
@@ -228,20 +268,24 @@ def route(n,query="",mode="sbc",user_request=None,sbc_code=None,sbc_section=None
     if mode!="referral":raise ValueError("Invalid mode")
     if sbc_code not in ("201","401","501","801") or not sbc_section:
         return {**result,"status":"SBC_CLAUSE_REQUIRED"}
-    links=[x for x in index.get("direct_referral_candidates",[]) if x["code"]==sbc_code and x["section"]==sbc_section and x["standard"]==n]
+    links=[x for x in index.get("direct_referral_candidates",[]) if x["code"]==sbc_code and x["section"]==sbc_section and x["standard"]==n and str(x.get("sbc_edition","2024"))==sbc_edition]
     result["sbc_referral_candidates"]=links
     if not links:return {**result,"status":"SBC_DIRECT_REFERRAL_NOT_ESTABLISHED"}
     # Match edition within referring SBC family; never choose latest or merge conflicts.
-    editions=sorted({int(x["listed_edition_candidate"]) for x in catalog if x["code"]==sbc_code})
+    editions=sorted({int(x["listed_edition_candidate"]) for x in catalog if x["code"]==sbc_code and str(x.get("edition","2024"))==sbc_edition})
     result["referring_sbc_edition_candidates"]=editions
     if len(editions)!=1:return {**result,"status":"REFERENCED_EDITION_UNRESOLVED"}
     required=editions[0];result["required_edition_candidate"]=required
     if edition is not None and int(edition)!=required:return {**result,"status":"REFERENCED_EDITION_SUBSTITUTION_BLOCKED"}
     if required not in available:return {**result,"status":"REFERENCED_EDITION_UNAVAILABLE","permission_basis":"SBC_REFERRAL_CANDIDATE",
             "warning":"Do not substitute the supplied edition. Retrieve the exact referenced edition from an authorized source, or obtain an explicit user request for a separate non-governing comparison."}
-    if not applicability_confirmed:return {**result,"status":"SBC_SCOPE_AND_EDITION_REVIEW_REQUIRED"}
+    if applicability_confirmed is not True:return {**result,"status":"SBC_SCOPE_AND_EDITION_REVIEW_REQUIRED"}
+    verified=verify_referral(index,sbc_code,sbc_section,n,sbc_edition,required,corpus)
+    if not verified:return {**result,"status":"SBC_NORMATIVE_REFERRAL_VERIFICATION_REQUIRED",
+        "warning":"Candidate extraction and a scope checkbox cannot establish a normative referral. Pin a reviewed clause, exact source/page hashes and edition."}
+    result["verified_referral"]=verified
     data=retrieve(n,required,query,corpus,limit,pdf_page,adjacent)
-    return {**result,**data,"selected_edition":required,"permission_basis":"SBC_REFERRAL_CANDIDATE_SCOPE_REVIEW_ATTESTED",
+    return {**result,**data,"selected_edition":required,"permission_basis":"SOURCE_PINNED_NORMATIVE_REFERRAL_AND_SCOPE_REVIEW",
             "regulatory_status":"REFERENCED_STANDARD_EVIDENCE_CANDIDATES_NOT_FINAL_COMPLIANCE"}
 def main():
     a=argparse.ArgumentParser(description=__doc__)
@@ -249,9 +293,10 @@ def main():
     a.add_argument("--mode",choices=("sbc","explicit","referral"),default="sbc")
     a.add_argument("--user-request");a.add_argument("--sbc-code");a.add_argument("--sbc-section")
     a.add_argument("--edition",type=int);a.add_argument("--applicability-confirmed",action="store_true")
+    a.add_argument("--sbc-edition",default="2024")
     a.add_argument("--corpus",type=Path,default=DEFAULT);a.add_argument("--limit",type=int,default=5)
     a.add_argument("--page",type=int);a.add_argument("--adjacent",type=int,default=0)
     x=a.parse_args()
     print(json.dumps(route(x.standard,x.query,x.mode,x.user_request,x.sbc_code,x.sbc_section,
-                x.edition,x.applicability_confirmed,x.corpus,x.limit,x.page,x.adjacent),ensure_ascii=False,indent=2))
+                x.edition,x.applicability_confirmed,x.corpus,x.limit,x.page,x.adjacent,x.sbc_edition),ensure_ascii=False,indent=2))
 if __name__=="__main__":main()

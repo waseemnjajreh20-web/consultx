@@ -1,68 +1,149 @@
-# Knowledge retrieval v1.3.0 — SBC FIRST
+# Knowledge retrieval v1.3.0 — SBC first
 
-Private corpus includes five Saudi sources (5,772 PDF pages) and 16 NFPA
-standard-edition documents (3,847 PDF pages) and two non-normative supporting handbooks (3,525 pages). All ordinals are accounted for, not all are
-searchable or verified. NFPA 72 2022 is image-only (440 pages), with a
-visually checked chapter/selected section locator. Fifteen other NFPA documents
-have unverified page text. Read `source-audit.json` and `authority-policy.md`
-before claiming coverage. Public builds do not include private data.
+## Actual source availability
 
-## SBC first
-From the skill folder, use host execution if available:
-- `python scripts/knowledge.py "SBC 201 Table 1004.5"`
-- `python scripts/knowledge.py "SBC 801 903.3.1.1"`
-- `python scripts/knowledge.py "SBC 401 12-2.2.1"`
-- `python scripts/knowledge.py "fire damper" --code 501`
-- `python scripts/knowledge.py "دليل مباني التعليم سبل الهروب" --code EDU`
-- `python scripts/knowledge.py --code 201 --page 1427 --adjacent 1`
-- `python scripts/knowledge.py --standard 13`
+This public source package contains retrieval code and supplied historical
+metadata, not the private knowledge database. The private v1.3.0 ZIP was not
+attached to this development task. Source metadata declares 23 documents:
+five Saudi sources, 16 NFPA standard-edition documents and two supporting
+handbooks. Declared page totals are not current validation evidence.
 
-The last command returns candidate SBC reference-table metadata only.
-No NFPA clause search occurs in the SBC engine. Search separate SBC families
-for multidisciplinary questions. No match does not prove absence.
-Inspect original PDF pages, headings, exception blocks, tables and figures.
-For education guide 2022 only use topic hints and visual original review.
+`source-audit.json` and `validation.json` preserve the supplied audit record.
+Do not report their counts, source hashes, past tests, image-only status or
+retrieval examples as independently verified for the current release. A missing
+corpus must produce an explicit unavailable/gap result, not a fabricated answer.
+
+Public releases exclude restricted PDF files, full extracted text, corpora and
+private indexes. User-authorized private sources belong in a separate private
+workspace. Check hashes, actual PDF page counts, contiguous page ordinals,
+document/edition identity, text quality, index integrity and selected retrieval
+against the authorized originals. Source authenticity, adoption and
+redistribution permission require separate evidence.
+
+## SBC search workflow
+
+The following commands are agent resources for supported host execution. The
+user should describe their engineering request; do not ask them to run a
+terminal or write code. From the skill directory:
+
+```text
+python scripts/knowledge.py "SBC 201 Table 1004.5"
+python scripts/knowledge.py "SBC 801 903.3.1.1"
+python scripts/knowledge.py "SBC 401 12-2.2.1"
+python scripts/knowledge.py "fire damper" --code 501
+python scripts/knowledge.py "دليل مباني التعليم سبل الهروب" --code EDU
+python scripts/knowledge.py --code 201 --page 1427 --adjacent 1
+python scripts/knowledge.py --standard 13
+```
+
+Additional implemented controls:
+
+```text
+python scripts/knowledge.py "fire damper" --code 501 --edition 2024
+python scripts/knowledge.py --build-fts
+python scripts/knowledge.py "fire damper" --code 501 --edition 2024 --fts
+python scripts/knowledge.py --cross-references 903.3.1.1 --code 801 --edition 2024
+```
+
+`--edition` selects exact SBC editions. SQLite FTS5 indexing creates
+`search-private.sqlite3` inside the private corpus: keep this file private too.
+The FTS path treats bilingual query tokens as literal search data. Cross-reference
+results remain same-edition candidates and need original-source verification.
+
+These commands require an accessible authorized corpus. The last command looks
+up candidate SBC referenced-standard metadata; it does not authorize retrieval
+of NFPA text. Verify the script's current `--help` before selecting optional
+flags. Search each relevant code family separately, in Arabic and English where
+useful. Exact section/table/figure IDs take precedence over topical similarity.
+
+For each hit retrieve parent context, exceptions, definitions, table notes and
+same-edition cross-references. A negative search result does not prove absence.
+Reference headings and extracted links are candidates, not verified normative
+boundaries. Verify original pages before using numerical limits or quotations.
+An education guide, commentary passage or handbook is not governing code.
 
 ## NFPA permission gate
-Never use lower-level NFPA corpus readers as a shortcut.
-- Default denial: `python scripts/reference_router.py 13 "sprinkler spacing"`
-- Referral check: `python scripts/reference_router.py 13 "sprinkler spacing" --mode referral --sbc-code 801 --sbc-section 903.3.1.1`
-  NFPA 13-2019 is now available for the SBC 801 table's 2019 edition candidate.
-  NFPA 13-2022 remains blocked as a substitute. Set `--applicability-confirmed` only after inspecting actual clause and scope.
-- Explicit user request: `python scripts/reference_router.py 13 "sprinkler spacing" --mode explicit --user-request "Use NFPA 13 2022" --edition 2022`
-  Pass the actual user's words, not an agent-generated permission. Output
-  is labeled non-governing for SBC compliance.
-- Scanned NFPA 72, only when user explicitly requests it:
-  `python scripts/reference_router.py 72 "17.7" --mode explicit --user-request "Use NFPA 72 2022"`
-  This yields a verified printed/PDF page locator, not extracted clause text.
-- Gated page reading: add `--page N --adjacent 1` to a permitted NFPA command.
 
-## Rebuild and extend (maintainer only)
-Authorized PDFs must remain private. The existing SBC importer is
-`scripts/import_pdfs.py INPUT OUTPUT`. NFPA importer supports the 16 specified
-filenames/editions: `python scripts/import_nfpa.py INPUT OUTPUT --audit AUDIT`.
-It uses PyMuPDF and optional Poppler pdftotext to preserve words in
-glyph-fragmented sources; no OCR. Other filenames and editions require a
-verified mapping and extension; do not rename to misrepresent an edition.
-Run `python scripts/build_reference_index.py --corpus OUTPUT` to regenerate
-candidate links. Source-specific table page ranges must be revalidated when
-a document changes. The host should execute commands for the user, not ask
-them to write code.
+Use `reference_router.py`; do not bypass it through lower-level corpus readers
+or another tool. The default is denial. Preserve the actual user's intent.
 
-Full private build contains the NFPA 72 scan and education guide PDF.
-Compact private build omits only the NFPA 72 scan to reduce archive size;
-use the authorized original attachment for visual reading. The other NFPA
-and SBC originals remain with the user; the text corpus does not replace
-originals for checking tables or figures. Public package excludes corpus
-and private PDFs. No paid backend, remote MCP, or local executor is required.
+```text
+python scripts/reference_router.py 13 "sprinkler spacing"
+python scripts/reference_router.py 13 "sprinkler spacing" --mode referral --sbc-code 801 --sbc-section 903.3.1.1 --sbc-edition 2024
+python scripts/reference_router.py 13 "sprinkler spacing" --mode explicit --user-request "Use NFPA 13 2022" --edition 2022
+```
 
-The private index contains 186 catalog clause candidates and 165 direct-referral text candidates. Neither count certifies completeness or applicability.
+The example user request is an example only; pass the user's actual words.
+Referral mode requires a separately reviewed `verified_referrals` record,
+not merely candidate links. The record retains `code`, `section`, `standard`,
+`sbc_edition`, `nfpa_edition`, `source_file`, `pdf_page`, `source_sha256`,
+`text_sha256`, `normative_quote`, `verification_status` set to
+`VERIFIED_NORMATIVE_REFERRAL`, `reviewer` and `reviewed_at`. Confirm the actual
+normative clause, scope and exceptions before `--applicability-confirmed`.
+An applicable normative SBC referral must identify the actual clause, referring
+code edition, referred NFPA edition, scope and exceptions. Do not set an
+applicability confirmation merely because a candidate edge exists. If the
+referenced edition is missing, block the affected compliance conclusion. Keep
+2019 and 2022 records separate; never substitute editions automatically.
 
-## Additional editions and supporting documents
-- NFPA 13-2019 and NFPA 72-2019 are searchable, separate from 2022.
-- NFPA 2-2020, 11-2021, 16-2019, 170-2018 have separate gated records.
-- `python scripts/supporting_library.py search FPH "heat release rate" --user-request "Use Fire Protection Handbook"`
-- `python scripts/supporting_library.py search CFI-I "exam preparation" --user-request "Review Fire Inspector I Candidate Handbook"`
-- `python scripts/supporting_library.py import INPUT OUTPUT` imports only the two exact verified source filenames; keep data private.
-Use actual user authorization. These results are explicitly non-normative.
-The 2019 text-based NFPA 72 must not be routed through the 2022 scan locator.
+Explicitly requested NFPA analysis remains separate from Saudi compliance. A
+TOC/scan locator supplies location only, not verified clause text. Verify the
+original page and its edition before quoting it. A handbook quotation does
+not authorize retrieving or applying an otherwise unauthorized NFPA standard.
+
+## Supporting handbooks
+
+Supporting-library retrieval requires an explicit request for the named source:
+
+```text
+python scripts/supporting_library.py search FPH "heat release rate" --user-request "Use Fire Protection Handbook"
+python scripts/supporting_library.py search CFI-I "exam preparation" --user-request "Review Fire Inspector I Candidate Handbook"
+```
+
+These examples also require an authorized accessible corpus and the actual
+user's request. The 2008 Fire Protection Handbook and 2022 Fire Inspector I
+Candidate Handbook are dated non-normative background/training. They cannot
+fill missing SBC requirements, establish current certification eligibility,
+or replace the exact referenced standard edition.
+
+## Private import and index maintenance
+
+Use authorized originals only. Existing import entry points are
+`import_pdfs.py INPUT OUTPUT`, `import_nfpa.py INPUT OUTPUT --audit AUDIT` and
+`supporting_library.py import INPUT OUTPUT`. Inspect current help/contracts
+before execution. Exact source filename/edition mappings matter; do not rename
+a file to misrepresent its edition. Preserve every source independently.
+
+An actual register check is available through:
+
+```text
+python scripts/import_pdfs.py /authorized/pdfs /private/corpus --verify-register references/source-audit.json
+```
+
+Exit status 2 with `INCOMPLETE` or `FAIL` means the collection must not be
+reported validated. Preserve diagnostics without exposing protected page text.
+
+`build_reference_index.py --corpus OUTPUT --edition YYYY` rebuilds candidate
+referral links for the selected edition. The existing 2024 reference-table page
+mappings are not silently reused for other code editions; a new year requires
+reviewed mapping.
+Revalidate source-specific table ranges and clause contexts after a source
+changes. Do not create invented edges to bypass a missing referral. Test
+reference resolution for cycles, missing targets and edition conflicts.
+
+A complete private validation record should identify source hashes, actual
+pages, index schema/version, integrity checks, retrieved page/section examples,
+visual source checks and remaining gaps. Synthetic fixture tests demonstrate
+code behavior; they do not validate the unavailable 23-document library.
+
+## Evidence contract
+
+Keep document, edition, filename, content hash, section/table/figure, PDF ordinal,
+printed page if verified, source class, extraction quality, applicability and
+verification status with every material result. Use null for unknown metadata.
+`verify_quote(record, quote, expected_source_sha256)` checks that a quote is
+an exact extraction substring and that expected source/text hashes agree. This
+checks extraction consistency, not normative status or original-page accuracy.
+Mark paraphrases as paraphrases; quote only short verified excerpts. Fragmented
+OCR, unverified digit extraction and scan locators cannot support numerical
+requirements. All consequential conclusions require `ENGINEER_REVIEW_REQUIRED`.

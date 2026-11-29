@@ -2,6 +2,7 @@
 import argparse, json, re
 from pathlib import Path
 from import_nfpa import digest
+from import_pdfs import text_digest
 from knowledge import DEFAULT, normalized, WORDS, STOP
 SOURCES = {
     "CFI-I": (2022, "Fire inspector I handbook ✔️.pdf", "Fire Inspector I Candidate Handbook", "CERTIFICATION_AND_TRAINING_ONLY"),
@@ -32,6 +33,7 @@ def build(src,dest):
                 labels+=label is not None
                 row=dict(family="SUPPORTING",source_id=key,edition=year,source_file=name,source_sha256=sha,pdf_page=i+1,
                     printed_page=label,printed_page_basis="EXTRACTED_CANDIDATE" if label else "UNKNOWN",text=text,
+                    text_sha256=text_digest(text),extraction_method="PYMUPDF",source_type="NON_NORMATIVE_SUPPORTING",
                     text_quality="EXTRACTED_TEXT_VISUAL_VERIFICATION_REQUIRED" if good else "IMAGE_OR_SPARSE_TEXT_REVIEW_REQUIRED",
                     role=role)
                 out.write(json.dumps(row,ensure_ascii=False)+"\n")
@@ -62,6 +64,7 @@ def search(source,query,user_request,corpus=DEFAULT,limit=5,pdf_page=None):
         for line in stream:
             r=json.loads(line)
             if r.get("source_id")!=source or r.get("edition")!=SOURCES[source][0]:continue
+            if r.get("text_sha256") and r["text_sha256"]!=text_digest(r["text"]):raise ValueError("Supporting page text hash mismatch")
             if pdf_page is not None and r["pdf_page"]!=pdf_page:continue
             low=normalized(r["text"])
             matched=[w for w in words if re.search(r"\b"+re.escape(w)+r"s?\b",low)]
@@ -71,7 +74,8 @@ def search(source,query,user_request,corpus=DEFAULT,limit=5,pdf_page=None):
             m=re.search(r"\b(?:"+"|".join(map(re.escape,matched))+r")\b",r["text"],re.I) if matched else None
             start=max(0,(m.start() if m else 0)-100)
             hits.append((score,r["pdf_page"],{**{k:v for k,v in r.items() if k!="text"},"excerpt":r["text"][start:start+2000],
-                  "matched_terms":matched}))
+                  "matched_terms":matched,"content_classification":"NON_NORMATIVE_SUPPORTING",
+                  "quotation_status":"UNVERIFIED_EXTRACTION_CANDIDATE"}))
     hits.sort(key=lambda x:(-x[0],x[1]))
     return {**result,"status":"RESULTS" if hits else "NO_MATCH","results":[r for _,_,r in hits[:limit]],
        "warning":"Background or certification material only. Verify visual source, dates, and any referenced standards separately. Never use as adopted requirements."}

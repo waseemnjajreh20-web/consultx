@@ -3,6 +3,7 @@ Image-only 72 uses a visual TOC locator, never invented clause text.
 """
 import argparse, hashlib, json, re, subprocess
 from pathlib import Path
+from import_pdfs import text_digest
 SOURCES = {
  "13": (2022,"NFPA 13-2022.pdf","Sprinkler systems"),
  "20": (2025,"NFPA 20 - 2025.pdf","Stationary fire pumps"),
@@ -20,8 +21,8 @@ ADDITIONAL_EDITIONS = [('170', 2018, 'NFPA 170-18.pdf', 'Fire safety and emergen
 for n,y,name,title in ADDITIONAL_EDITIONS:
     SOURCES.setdefault(n,(y,name,title))
 EDITIONS = sorted({(n,y,name,title) for n,(y,name,title) in SOURCES.items()} | set(ADDITIONAL_EDITIONS))
-# Printed-page start locators transcribed from visible TOC on PDF pages 21–22
-# of the supplied NFPA 72 2022 scan. These are navigation hints, not provisions.
+# Upstream printed-page locators attributed to TOC PDF pages 21–22 of the
+# pinned NFPA 72 2022 scan; not reverified in this release. Navigation hints only.
 TOC72=[
  (20,"1","Administration"),(21,"2","Referenced publications"),
  (22,"3","Definitions"),(39,"7","Documentation"),(74,"10","Fundamentals"),
@@ -40,9 +41,9 @@ TOC72=[
  (390,"G","Emergency communication strategies"),(395,"H","Carbon monoxide"),
  (396,"I","Color coded tagging"),(399,"J","Cybersecurity guidelines"),
  (400,"K","Informational references"),(408,"Index","Index")]
-# First body page verified from extracted chapter-opening headings in supplied PDFs.
+# Upstream body-page locators; not reverified here and not normative evidence.
 BODY_START={"13":22,"20":11,"22":9,"30":16,"30A":9,"34":11,"37":9,"51":7,"101":30}
-# Selected subsection locators visually transcribed from TOC PDF pages 21–22.
+# Upstream selected subsection locators; visual review remains required.
 TOC72_SECTIONS={
  "7.3":(39,"Design layout documentation"),"7.4":(40,"Shop drawings"),
  "10.6":(76,"Power supplies"),"10.18":(82,"Annunciation zoning"),
@@ -60,7 +61,7 @@ TOC72_SECTIONS={
  "23.11":(139,"Suppression system actuation"),"24.4":(145,"In building fire emergency voice alarm communications"),
  "29.8":(185,"Detection and notification"),"29.9":(185,"Power supplies"),
 }
-# Header-verified PDF ordinal mapping for the above TOC targets only.
+# Upstream-attested PDF ordinal mapping for the above TOC targets only.
 # The supplied scan changes offset after the inspection/testing chapters.
 SCAN72_SHA256="141177cf5b26fbc3e81d37de47b8681f2c43092d8c0548a1383e9d6f6d56f40d"
 TOC72_PDF_ORDINAL={p:p+(3 if p<=87 else 4) for p in
@@ -91,7 +92,7 @@ def build(src,dest,only=None):
             texts=None
             if (n,year) in (("13",2022),("20",2025),("101",2024),("2",2020),("11",2021)):
                 try:
-                    raw=subprocess.run(["pdftotext","-enc","UTF-8",str(p),"-"],check=True,capture_output=True).stdout.decode("utf8")
+                    raw=subprocess.run(["pdftotext","-enc","UTF-8",str(p),"-"],check=True,capture_output=True,timeout=120).stdout.decode("utf8")
                     arr=raw.split("\f")
                     if len(arr)==len(doc)+1 and not arr[-1].strip(): texts=arr[:-1]
                     elif len(arr)==len(doc): texts=arr
@@ -119,8 +120,9 @@ def build(src,dest,only=None):
                     quality="EXTRACTED_TEXT_VISUAL_VERIFICATION_REQUIRED" if not sparse else "IMAGE_OR_SPARSE_TEXT_REVIEW_REQUIRED"
                     if n=="72" and year==2022 and sparse: quality="IMAGE_ONLY_VISUAL_REVIEW_REQUIRED";kind="IMAGE_ONLY"
                     row=dict(family="NFPA",standard=n,edition=year,source_file=name,source_sha256=h,
-                             pdf_page=i+1,printed_page=label,printed_page_basis=("VISUALLY_VERIFIED_HEADER" if n=="72" and year==2022 and h==SCAN72_SHA256 and label else "EXTRACTED_HEADER" if label else "UNKNOWN"),
-                             text_quality=quality,page_kind=kind,text=text,
+                             pdf_page=i+1,printed_page=label,printed_page_basis=("UPSTREAM_ATTESTED_HEADER_NOT_REVERIFIED" if n=="72" and year==2022 and h==SCAN72_SHA256 and label else "EXTRACTED_HEADER" if label else "UNKNOWN"),
+                             text_quality=quality,page_kind=kind,text=text,text_sha256=text_digest(text),
+                             authority_status="UNCLASSIFIED_OR_ANNEX_VISUAL_REVIEW_REQUIRED",
                              extraction_method="POPPLER" if texts is not None else "PYMUPDF")
                     w.write(json.dumps(row,ensure_ascii=False)+"\n")
             audit.append(dict(standard=n,edition=year,file=name,title=title,sha256=h,**stats,

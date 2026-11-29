@@ -1,7 +1,7 @@
 """Deterministic multilingual retrieval over authorized page evidence.
 Results are candidates, not verified engineering conclusions.
 """
-import argparse, collections, json, math, re, unicodedata
+import argparse, collections, hashlib, json, math, re, sqlite3, unicodedata
 from pathlib import Path
 DEFAULT=Path(__file__).resolve().parents[1]/"references"/"corpus"
 CODES=("201","401","501","801","EDU")
@@ -67,6 +67,7 @@ WORDS.update({
 "sprinkler spacing":("تباعد الرشاشات","المسافة بين الرشاشات","مسافات الرشاشات"),
 })
 WORDS.update({
+"exception":("استثناء","استثناءات","الاستثناء","الاستثناءات"),
 "hydrogen":("الهيدروجين","هيدروجين"),
 "foam":("رغوة","الرغوة","رغاوي","الرغاوي","الفوم","فوم"),
 "foam water":("رغوة وماء","الرغوة والماء","رغوي مائي"),
@@ -103,17 +104,74 @@ def route(query,code=None):
     clean=re.sub(r'\bnfpa\s*[- ]?\s*\d{1,4}[a-z]?\b',' ',clean)
     terms=set(re.findall(r'[a-z][a-z-]{2,}',clean+" "+" ".join(expanded)))-STOP-{"edu"}
     return code, sorted(refs), sorted(terms), expanded, explicit, standards
-def evidence_pages(directory,code=None):
+def selected_edition(code,edition=None):
+    value=str(edition if edition is not None else ("2022" if code=="EDU" else "2024"))
+    if not re.fullmatch(r"(?:19|20)\d{2}",value): raise ValueError("An exact four-digit edition is required")
+    return value
+
+def requested_edition(query,edition=None):
+    q=normalized(query)
+    years={m[1] for m in re.finditer(r"\bsbc[\s-]*(?:201|401|501|801)[\s:/-]+(?:(?:edition|اصدار|طبعه)\s+)?((?:19|20)\d{2})(?![\d.])",q)}
+    # An NFPA edition mentioned in a query about SBC referrals is not an SBC edition.
+    if not re.search(r"\bnfpa\b",q):
+        years.update(re.findall(r"(?<![\d.])((?:19|20)\d{2})(?![\d.])",q))
+    if len(years)>1: return None,"EDITION_SELECTION_REQUIRED"
+    if years and edition is not None and str(edition) not in years: return None,"REQUESTED_EDITION_MISMATCH"
+    return next(iter(years)) if years else edition,None
+
+def evidence_pages(directory,code=None,edition=None):
     directory=Path(directory)
+    if code is not None and code not in CODES: raise ValueError("Unknown source family")
     for book in ([code] if code else CODES):
-        path=directory/f"{'EDU' if book=='EDU' else 'SBC'+book}.jsonl"
+        year=selected_edition(book,edition)
+        stem="EDU" if book=="EDU" else "SBC"+book
+        path=directory/f"{stem}-{year}.jsonl"
+        if not path.is_file(): path=directory/f"{stem}.jsonl"
         if not path.is_file(): continue
         with path.open(encoding="utf8") as f:
-            for line in f:
-                if line.strip():
-                    r=json.loads(line)
-                    if r.get("code")==book and r.get("edition")==("2022" if book=="EDU" else "2024") and isinstance(r.get("text"),str):
-                        yield r
+            for ordinal,line in enumerate(f,1):
+                if not line.strip(): continue
+                try: r=json.loads(line)
+                except json.JSONDecodeError as e: raise ValueError(f"Invalid corpus JSON at {path.name}:{ordinal}") from e
+                if not isinstance(r,dict): raise ValueError("Page record must be an object")
+                if r.get("code")!=book or str(r.get("edition"))!=year: continue
+                if not isinstance(r.get("text"),str) or type(r.get("original_pdf_page")) is not int or r["original_pdf_page"]<1:
+                    raise ValueError(f"Invalid page provenance at {path.name}:{ordinal}")
+                if r.get("text_sha256") and r["text_sha256"]!=hashlib.sha256(r["text"].encode("utf8")).hexdigest():
+                    raise ValueError(f"Page text hash mismatch at {path.name}:{ordinal}")
+                yield r
+
+def content_classification(record):
+    """Never promote mixed Code & Commentary extraction to normative evidence."""
+    if record.get("code")=="EDU": return "NON_NORMATIVE_GUIDANCE"
+    if record.get("page_kind") in ("CONTENTS","INDEX","BIBLIOGRAPHY","REFERENCED_STANDARDS"):
+        return "LOCATOR_OR_REFERENCE_METADATA"
+    if record.get("source_type")=="COMMENTARY": return "NON_NORMATIVE_COMMENTARY"
+    if record.get("source_type")=="NORMATIVE" and record.get("normative_verified") is True:
+        return "NORMATIVE_REVIEW_ATTESTED"
+    if "❖" in record.get("text","") or record.get("document_type")=="CC":
+        return "MIXED_PROVISION_COMMENTARY_REVIEW_REQUIRED"
+    return "UNCLASSIFIED_VISUAL_REVIEW_REQUIRED"
+
+def verify_quote(record,quote,expected_source_sha256=None):
+    """Check an exact extraction quote, not the accuracy of OCR or legal authority.
+    Missing hashes fail closed; source identity must be pinned by the caller.
+    """
+    source_hash=record.get("source_sha256","")
+    text=record.get("text","")
+    result={"status":"QUOTE_NOT_VERIFIED","review_status":"ENGINEER_REVIEW_REQUIRED",
+            "original_page_verification":"REQUIRED","source_file":record.get("source_file"),
+            "edition":record.get("edition"),"pdf_page":record.get("original_pdf_page",record.get("pdf_page"))}
+    if not isinstance(quote,str) or not quote.strip() or not isinstance(text,str): return result
+    if not isinstance(source_hash,str) or not re.fullmatch(r"[0-9a-f]{64}",source_hash) or expected_source_sha256!=source_hash: return result
+    ordinal=record.get("original_pdf_page",record.get("pdf_page"))
+    if not isinstance(record.get("source_file"),str) or not record["source_file"].strip() or type(ordinal) is not int or ordinal<1: return result
+    if not re.fullmatch(r"(?:19|20)\d{2}",str(record.get("edition",""))): return result
+    if record.get("text_sha256")!=hashlib.sha256(text.encode("utf8")).hexdigest(): return result
+    if quote not in text: return result
+    return {**result,"status":"EXACT_EXTRACTION_QUOTE_MATCHED","quote":quote,
+            "source_sha256":source_hash,"text_sha256":record["text_sha256"],"quote_start":text.index(quote)}
+
 def reference_anchor(ref,text,label=None):
     prefix=rf'{label}[ \t\n]+' if label else r'(?:(?:section|article)[ \t\n]+)?'
     pat=r'(?im)^[ \t]*'+prefix+re.escape(ref)+r'(?![\w.:(-])(?=[ \t\n]|$)'
@@ -131,18 +189,20 @@ def reference_anchor(ref,text,label=None):
         if not label and after.startswith((",",".",";",")")): continue
         return m
     return None
-def page(c,n,corpus=DEFAULT,adjacent=0):
+def page(c,n,corpus=DEFAULT,adjacent=0,edition=None):
     if c not in CODES or type(n)!=int or n<1 or type(adjacent)!=int or not 0<=adjacent<=3:
         raise ValueError("Invalid source/page/adjacent")
     results=[]
-    for r in evidence_pages(corpus,c):
+    for r in evidence_pages(corpus,c,edition):
         if abs(r["original_pdf_page"]-n)<=adjacent:
             results.append(r)
     return {"status":"RESULTS" if results else "NO_MATCH","results":results,
             "warning":"Text extraction only; inspect source page visually. EDU text is unreliable."}
-def search(query,code=None,limit=5,corpus=DEFAULT):
+def search(query,code=None,limit=5,corpus=DEFAULT,edition=None):
     if not isinstance(query,str) or not query.strip() or len(query)>4000: raise ValueError("Invalid query")
     if type(limit)!=int or not 1<=limit<=12: raise ValueError("Limit must be 1–12")
+    edition,edition_error=requested_edition(query,edition)
+    if edition_error: return {"status":edition_error,"results":[]}
     code,refs,terms,phrases,explicit,standards=route(query,code)
     q=normalized(query)
     if not refs and not terms and not standards:
@@ -152,7 +212,7 @@ def search(query,code=None,limit=5,corpus=DEFAULT):
     rows=[]; scanned=0
     std_patterns=[re.compile(r"\bnfpa[\s-]*"+re.escape(s)+r"(?![\w\d])",re.I) for s in standards]
     term_patterns={x:re.compile(r'\b'+re.escape(x)+r's?\b') for x in terms}
-    for r in evidence_pages(corpus,code):
+    for r in evidence_pages(corpus,code,edition):
         book=r["code"]
         if explicit and code is None and book not in explicit: continue
         scanned+=1
@@ -206,7 +266,10 @@ def search(query,code=None,limit=5,corpus=DEFAULT):
                     "exact_reference_anchors":[ref for ref,m in anchors],"matched_terms":hits,
                     "matched_standard_mentions":["NFPA "+s.upper() for s in stdhits],
                     "evidence_status":"GUIDE_TOPIC_ONLY_VISUAL_REVIEW_REQUIRED" if guidance else "USER_SUPPLIED_PDF_TEXT_EXTRACTION",
-                    "score":round(score,2)})
+                    "content_classification":content_classification(r),
+                    "quotation_status":"UNVERIFIED_EXTRACTION_CANDIDATE",
+                    "exception_candidates":[m.group(0) for m in re.finditer(r"(?im)^\s*Exceptions?[^\n]*(?:\n[^\n]+)?",text)],
+                    "review_status":"ENGINEER_REVIEW_REQUIRED","score":round(score,2)})
     return {"status":"RESULTS" if out else ("NO_MATCH" if scanned else "CORPUS_NOT_AVAILABLE"),
             "pages_searched":scanned,"code_filter":code,"references":refs,"results":out,
             "warning":"Candidates only. CC mixes provisions and commentary; CR may include normative/informative annexes. Inspect original tables, figures, exceptions and adjacent pages. NFPA mentions are not NFPA originals. EDU is 2022 guidance only; image review required. ENGINEER_REVIEW_REQUIRED."}
@@ -247,21 +310,102 @@ def standard_catalog(standard,corpus=DEFAULT):
             "edition_conflict":len({x["listed_edition_candidate"] for x in results})>1,
             "results":results,"warning":"Candidate rows from supplied SBC reference tables, not NFPA full text. Verify each original row, adopted provision, applicability and AHJ; do not choose an edition automatically."}
 
+FTS_NAME="search-private.sqlite3"
+def build_search_index(corpus=DEFAULT,index_path=None,edition=None):
+    """Build private restricted full-text data. Never include this file in public ZIPs."""
+    corpus=Path(corpus)
+    rows=list(evidence_pages(corpus,edition=edition))
+    if not rows: return {"status":"CORPUS_NOT_AVAILABLE","pages_indexed":0}
+    index_path=Path(index_path) if index_path else corpus/FTS_NAME
+    if not index_path.resolve().is_relative_to(corpus.resolve()):
+        raise ValueError("Private search index must remain inside its corpus directory")
+    with sqlite3.connect(index_path) as db:
+        db.execute("DROP TABLE IF EXISTS pages")
+        db.execute("CREATE VIRTUAL TABLE pages USING fts5(code UNINDEXED, edition UNINDEXED, pdf_page UNINDEXED, metadata UNINDEXED, text, tokenize='unicode61')")
+        for row in rows:
+            metadata={k:v for k,v in row.items() if k!="text"}
+            metadata["content_classification"]=content_classification(row)
+            metadata["text_sha256"]=hashlib.sha256(row["text"].encode("utf8")).hexdigest()
+            db.execute("INSERT INTO pages VALUES (?,?,?,?,?)",(row["code"],str(row["edition"]),row["original_pdf_page"],json.dumps(metadata,ensure_ascii=False),normalized(row["text"])))
+        if db.execute("PRAGMA integrity_check").fetchone()[0]!="ok": raise ValueError("SQLite integrity check failed")
+    return {"status":"INDEX_BUILT","pages_indexed":len(rows),"index_path":str(index_path),
+            "distribution":"PRIVATE_RESTRICTED_FULL_TEXT","engine":"SQLite FTS5"}
+
+def fts_search(query,code=None,limit=5,corpus=DEFAULT,edition=None):
+    if not isinstance(query,str) or not query.strip() or len(query)>4000: raise ValueError("Invalid query")
+    if type(limit)!=int or not 1<=limit<=12: raise ValueError("Limit must be 1–12")
+    edition,edition_error=requested_edition(query,edition)
+    if edition_error: return {"status":edition_error,"results":[]}
+    code,refs,terms,phrases,explicit,standards=route(query,code)
+    path=Path(corpus)/FTS_NAME
+    if not path.is_file(): return {"status":"INDEX_NOT_AVAILABLE","results":[]}
+    # Query text is encoded as literal tokens, never interpreted as FTS operators.
+    raw_tokens=re.findall(r"[a-z0-9\u0621-\u064a]+",normalized(query)+" "+" ".join(phrases))
+    tokens=[x for x in raw_tokens if len(x)>1 and x not in STOP]
+    if not tokens: return {"status":"QUERY_NEEDS_TERMS","results":[]}
+    expression=" OR ".join('"'+x.replace('"','""')+'"' for x in sorted(set(tokens)))
+    allowed_codes=[code] if code else sorted(explicit) if explicit else list(CODES)
+    # FTS operators, source families, edition and limit are all bound data.
+    parameters=[expression,selected_edition(code,edition),*(allowed_codes+[""]*(len(CODES)-len(allowed_codes))),limit]
+    with sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True) as db:
+        hits=db.execute("SELECT metadata,bm25(pages) FROM pages WHERE pages MATCH ? AND edition = ? AND code IN (?,?,?,?,?) ORDER BY bm25(pages) LIMIT ?",parameters).fetchall()
+    results=[]
+    for metadata,score in hits:
+        row=json.loads(metadata)
+        # Detect stale index records against exact current source pages before returning.
+        current=next((r for r in evidence_pages(corpus,row["code"],row["edition"]) if r["original_pdf_page"]==row["original_pdf_page"] and r.get("source_file")==row.get("source_file")),None)
+        if current is None or hashlib.sha256(current["text"].encode("utf8")).hexdigest()!=row["text_sha256"]:
+            return {"status":"INDEX_STALE_REBUILD_REQUIRED","results":[]}
+        results.append({**row,"excerpt":current["text"][:1200],"score":score,"quotation_status":"UNVERIFIED_EXTRACTION_CANDIDATE"})
+    return {"status":"RESULTS" if results else "NO_MATCH","results":results,"engine":"SQLite FTS5",
+            "review_status":"ENGINEER_REVIEW_REQUIRED","warning":"Candidates only; exact headings and original page verification are required."}
+
+def resolve_cross_references(code,reference,corpus=DEFAULT,edition=None,max_links=20):
+    if type(max_links)!=int or not 1<=max_links<=50: raise ValueError("max_links must be 1–50")
+    root=search(f"SBC {code} {reference}",code=code,corpus=corpus,edition=edition,limit=1)
+    if not root["results"]: return {"status":"SOURCE_CLAUSE_NOT_AVAILABLE","results":[]}
+    row=root["results"][0]
+    full=next(r for r in evidence_pages(corpus,code,edition) if r["original_pdf_page"]==row["original_pdf_page"])
+    anchor=reference_anchor(reference,full["text"])
+    text=full["text"][anchor.start():] if anchor else ""
+    next_heading=re.search(r"(?m)^\s*\d{3,4}(?:\.\d+)+[ \t]+[A-Z]",text[1:])
+    if next_heading: text=text[:next_heading.start()+1]
+    refs=sorted(set(re.findall(REF_PATTERN,normalized(text)))-{reference})[:max_links]
+    links=[]
+    for ref in refs:
+        found=search(f"SBC {code} {ref}",code=code,corpus=corpus,edition=edition,limit=1)
+        links.append({"reference":ref,"status":"RESOLVED_CANDIDATE" if found["results"] else "UNRESOLVED",
+                      "results":found["results"]})
+    return {"status":"RESULTS" if links else "NO_CROSS_REFERENCE_CANDIDATES","source":row,
+            "results":links,"edition":selected_edition(code,edition),"review_status":"ENGINEER_REVIEW_REQUIRED"}
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("query",nargs="?"); p.add_argument("--code",choices=CODES); p.add_argument("--limit",type=int,default=5)
     p.add_argument("--corpus",type=Path,default=DEFAULT); p.add_argument("--output",type=Path)
     p.add_argument("--page",type=int);p.add_argument("--adjacent",type=int,default=0)
+    p.add_argument("--edition",help="Exact SBC edition; defaults to original 2024 library")
+    p.add_argument("--build-fts",action="store_true",help="Build private SQLite FTS5 index")
+    p.add_argument("--fts",action="store_true",help="Search the private FTS5 index")
+    p.add_argument("--cross-references",help="Resolve clause cross-reference candidates")
     p.add_argument("--standard",help="NFPA standard number for referenced-edition candidates")
     args=p.parse_args()
-    if args.standard is not None:
+    if args.build_fts:
+        result=build_search_index(args.corpus,edition=args.edition)
+    elif args.cross_references:
+        if not args.code: p.error("--cross-references requires --code")
+        result=resolve_cross_references(args.code,args.cross_references,args.corpus,args.edition)
+    elif args.fts:
+        if not args.query: p.error("query required")
+        result=fts_search(args.query,args.code,args.limit,args.corpus,args.edition)
+    elif args.standard is not None:
         result=standard_catalog(args.standard,args.corpus)
     elif args.page is not None:
         if not args.code: p.error("--page requires --code")
-        result=page(args.code,args.page,args.corpus,args.adjacent)
+        result=page(args.code,args.page,args.corpus,args.adjacent,args.edition)
     else:
         if not args.query: p.error("query required")
-        result=search(args.query,args.code,args.limit,args.corpus)
+        result=search(args.query,args.code,args.limit,args.corpus,args.edition)
     value=json.dumps(result,ensure_ascii=False,indent=2)
     if args.output: args.output.write_text(value,encoding="utf8")
     else: print(value)

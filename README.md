@@ -2,6 +2,12 @@
 
 > AI-powered fire safety consulting tool for the Saudi Building Code
 
+**ConsultX Engineering v1.3.0:** The independent ChatGPT plugin lives in
+[`independent/`](independent/README.md), with its own cloud execution tools,
+tests, Arabic guide and public release packaging. The existing web application
+below retains its original deployment. Restricted knowledge is excluded from
+public plugin releases; see the independent edition's validation report.
+
 ![ConsultX](src/assets/consultx-logo.jpg)
 
 ---

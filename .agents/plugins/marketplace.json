@@ -1,0 +1,20 @@
+{
+  "name": "consultx-engineering",
+  "interface": {
+    "displayName": "ConsultX Engineering"
+  },
+  "plugins": [
+    {
+      "name": "consultx-engineering",
+      "source": {
+        "source": "local",
+        "path": "./independent/consultx-plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

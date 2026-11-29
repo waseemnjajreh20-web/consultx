@@ -1,13 +1,20 @@
-# Validation v1.3.0
+# v1.3.0 validation boundary
 
-- 69/69 unit tests passed (including 10 new regression tests).
-- 62/62 corpus/integration and selected metadata checks passed.
-- 5,772 Saudi-source PDF ordinals, 3,847 NFPA PDF ordinals, 3,525 supporting handbook ordinals; 13,144 total.
-- 16 NFPA standard-edition files, 14 distinct NFPA standards. 2 non-normative handbooks.
-- 186 table clause candidates and 165 direct-referral candidates.
-- Exact 2019 NFPA 13/72 and 2020 NFPA 2 routing tested for selected SBC 801 clauses, after simulated scope attestation; absent editions remain blocked.
-- NFPA 72-2019 is text-based; NFPA 72-2022 is a visual-only scan.
-- Supporting handbook retrieval defaults to deny and is labeled non-normative.
-- Sources are user supplied; authenticity, scope, adoption, tables, corrections, and rights require verification.
+Public cloud-first engineering runtime prerelease. No original code PDFs or
+restricted extracted page library is included. The supplied register describes
+23 sources, but their originals and private database were not uploaded. Actual
+completeness, page counts, hashes and real-document retrieval are unverified.
 
-GitHub write and ChatGPT account installation/acceptance were not performed: no authorized tools for either action were available. Local validation is not platform approval. ENGINEER_REVIEW_REQUIRED.
+Tests execute synthetic retrieval/PDF fixtures, SBC-first/NFPA authorization,
+exact editions, quotation rejection, private FTS5, calculations, independent
+EPANET hydraulics, geometry/model export, PDF extraction, English OCR, Three.js
+loading, packaging and security. Executed results, licenses and tolerances:
+https://github.com/waseemnjajreh20-web/consultx/tree/main/independent
+
+Codex CLI accepted and installed this package. This does not establish a fresh
+ChatGPT conversation invocation or public directory acceptance. Browser/WebGL,
+Arabic OCR and FDS/Smokeview/CFAST simulation are not claimed. Discover the
+actual host capabilities before use.
+
+All regulatory conclusions, life-safety calculations and conceptual drawings
+require `ENGINEER_REVIEW_REQUIRED`; outputs remain `NOT_APPROVED`.
