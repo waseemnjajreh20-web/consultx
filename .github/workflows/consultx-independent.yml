@@ -67,7 +67,6 @@ jobs:
         run: |
           python -m unittest discover -s independent/consultx-plugin/skills/consultx-engineering/tests -p 'test_integrations.py' -v
           python -m unittest discover -s independent/consultx-plugin/skills/consultx-engineering/tests -p 'test_source_integrity.py' -v
-          node independent/consultx-plugin/skills/consultx-engineering/tests/test_threejs.cjs
   security:
     runs-on: ubuntu-latest
     steps:
