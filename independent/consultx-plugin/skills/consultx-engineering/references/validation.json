@@ -1,0 +1,386 @@
+{
+  "version": "1.3.0",
+  "unit_tests": {
+    "run": 69,
+    "passed": 69
+  },
+  "corpus_checks": [
+    {
+      "name": "Saudi source ordinal coverage 201",
+      "passed": true,
+      "details": 2200
+    },
+    {
+      "name": "Saudi source ordinal coverage 401",
+      "passed": true,
+      "details": 772
+    },
+    {
+      "name": "Saudi source ordinal coverage 501",
+      "passed": true,
+      "details": 695
+    },
+    {
+      "name": "Saudi source ordinal coverage 801",
+      "passed": true,
+      "details": 2061
+    },
+    {
+      "name": "Saudi source ordinal coverage EDU",
+      "passed": true,
+      "details": 44
+    },
+    {
+      "name": "NFPA2-2020 ordinal and provenance coverage",
+      "passed": true,
+      "details": 242
+    },
+    {
+      "name": "NFPA11-2021 ordinal and provenance coverage",
+      "passed": true,
+      "details": 178
+    },
+    {
+      "name": "NFPA13-2019 ordinal and provenance coverage",
+      "passed": true,
+      "details": 573
+    },
+    {
+      "name": "NFPA13-2022 ordinal and provenance coverage",
+      "passed": true,
+      "details": 622
+    },
+    {
+      "name": "NFPA16-2019 ordinal and provenance coverage",
+      "passed": true,
+      "details": 51
+    },
+    {
+      "name": "NFPA20-2025 ordinal and provenance coverage",
+      "passed": true,
+      "details": 219
+    },
+    {
+      "name": "NFPA22-2018 ordinal and provenance coverage",
+      "passed": true,
+      "details": 93
+    },
+    {
+      "name": "NFPA30-2018 ordinal and provenance coverage",
+      "passed": true,
+      "details": 167
+    },
+    {
+      "name": "NFPA30A-2018 ordinal and provenance coverage",
+      "passed": true,
+      "details": 52
+    },
+    {
+      "name": "NFPA34-2018 ordinal and provenance coverage",
+      "passed": true,
+      "details": 44
+    },
+    {
+      "name": "NFPA37-2018 ordinal and provenance coverage",
+      "passed": true,
+      "details": 37
+    },
+    {
+      "name": "NFPA51-2018 ordinal and provenance coverage",
+      "passed": true,
+      "details": 29
+    },
+    {
+      "name": "NFPA72-2019 ordinal and provenance coverage",
+      "passed": true,
+      "details": 418
+    },
+    {
+      "name": "NFPA72-2022 ordinal and provenance coverage",
+      "passed": true,
+      "details": 440
+    },
+    {
+      "name": "NFPA101-2024 ordinal and provenance coverage",
+      "passed": true,
+      "details": 602
+    },
+    {
+      "name": "NFPA170-2018 ordinal and provenance coverage",
+      "passed": true,
+      "details": 80
+    },
+    {
+      "name": "CFI-I-2022 ordinal and provenance coverage",
+      "passed": true,
+      "details": 61
+    },
+    {
+      "name": "FPH-2008 ordinal and provenance coverage",
+      "passed": true,
+      "details": 3464
+    },
+    {
+      "name": "New source fingerprint NFPA 170-18.pdf",
+      "passed": true,
+      "details": "4f8ee463d92a7f1609717dfeb8d0ec143cc9d26f7ab85151555c2fe8f9fe02d0"
+    },
+    {
+      "name": "New source fingerprint NFPA 2-2020.pdf",
+      "passed": true,
+      "details": "992cd660f3a3c54e7c74bbc5369e3c5cd9f165052ee062a04f9c165b7a297727"
+    },
+    {
+      "name": "New source fingerprint NFPA 72 _2019_.pdf",
+      "passed": true,
+      "details": "70eb49a399338465ee5d68fc65fb0f07ac3bc5d2796ecb546f696e6d6d2368ae"
+    },
+    {
+      "name": "New source fingerprint NFPA 16 _2019_.pdf",
+      "passed": true,
+      "details": "f5ee61d1efa692671f6a25fba270f3c62f83ccf916e183512a949ed3d5b1700f"
+    },
+    {
+      "name": "New source fingerprint NFPA 11-2021.pdf",
+      "passed": true,
+      "details": "1c818253bc39745904285306c34f88d11fb4b9f1c042c99e1ab275259a22a470"
+    },
+    {
+      "name": "New source fingerprint NFPA 13 _2019_.pdf",
+      "passed": true,
+      "details": "2910cfc24a4cc906ae0a2581ecb32510c57504aecd5d67f0f6e13a391d562e0e"
+    },
+    {
+      "name": "New source fingerprint Fire inspector I handbook ✔️.pdf",
+      "passed": true,
+      "details": "d98d83adeefaf825d4eb6010042a2f944b9b245230fc92ce82bb0b9aff219c8d"
+    },
+    {
+      "name": "New source fingerprint Fire Protection®️ Handbook-20 ED_ 2008.pdf",
+      "passed": true,
+      "details": "d5a999c84bac037d8235bd84d7fe28a787d85cf1e6605134bc3ddf3b036c00f1"
+    },
+    {
+      "name": "801/903.3.1.1 -> NFPA 13 2019: scope confirmed False",
+      "passed": true,
+      "details": {
+        "status": "SBC_SCOPE_AND_EDITION_REVIEW_REQUIRED",
+        "selected_edition": null,
+        "pdf_pages": []
+      }
+    },
+    {
+      "name": "801/903.3.1.1 -> NFPA 13 2019: scope confirmed True",
+      "passed": true,
+      "details": {
+        "status": "RESULTS",
+        "selected_edition": 2019,
+        "pdf_pages": [
+          65,
+          74,
+          79,
+          82,
+          83
+        ]
+      }
+    },
+    {
+      "name": "801/907.1.2 -> NFPA 72 2019: scope confirmed False",
+      "passed": true,
+      "details": {
+        "status": "SBC_SCOPE_AND_EDITION_REVIEW_REQUIRED",
+        "selected_edition": null,
+        "pdf_pages": []
+      }
+    },
+    {
+      "name": "801/907.1.2 -> NFPA 72 2019: scope confirmed True",
+      "passed": true,
+      "details": {
+        "status": "RESULTS",
+        "selected_edition": 2019,
+        "pdf_pages": [
+          41,
+          42,
+          203,
+          277,
+          35
+        ]
+      }
+    },
+    {
+      "name": "801/2309.1 -> NFPA 2 2020: scope confirmed False",
+      "passed": true,
+      "details": {
+        "status": "SBC_SCOPE_AND_EDITION_REVIEW_REQUIRED",
+        "selected_edition": null,
+        "pdf_pages": []
+      }
+    },
+    {
+      "name": "801/2309.1 -> NFPA 2 2020: scope confirmed True",
+      "passed": true,
+      "details": {
+        "status": "RESULTS",
+        "selected_edition": 2020,
+        "pdf_pages": [
+          4,
+          5,
+          6,
+          9,
+          10
+        ]
+      }
+    },
+    {
+      "name": "Missing exact edition blocked 11",
+      "passed": true,
+      "details": "REFERENCED_EDITION_UNAVAILABLE"
+    },
+    {
+      "name": "Missing exact edition blocked 16",
+      "passed": true,
+      "details": "REFERENCED_EDITION_UNAVAILABLE"
+    },
+    {
+      "name": "Missing exact edition blocked 170",
+      "passed": true,
+      "details": "REFERENCED_EDITION_UNAVAILABLE"
+    },
+    {
+      "name": "Explicit NFPA 170-2018 page access",
+      "passed": true,
+      "details": "RESULTS"
+    },
+    {
+      "name": "Default NFPA 170 denied",
+      "passed": true,
+      "details": "NFPA_BLOCKED_DEFAULT_SBC_ONLY"
+    },
+    {
+      "name": "Explicit NFPA 2-2020 page access",
+      "passed": true,
+      "details": "RESULTS"
+    },
+    {
+      "name": "Default NFPA 2 denied",
+      "passed": true,
+      "details": "NFPA_BLOCKED_DEFAULT_SBC_ONLY"
+    },
+    {
+      "name": "Explicit NFPA 72-2019 page access",
+      "passed": true,
+      "details": "RESULTS"
+    },
+    {
+      "name": "Default NFPA 72 denied",
+      "passed": true,
+      "details": "NFPA_BLOCKED_DEFAULT_SBC_ONLY"
+    },
+    {
+      "name": "Explicit NFPA 16-2019 page access",
+      "passed": true,
+      "details": "RESULTS"
+    },
+    {
+      "name": "Default NFPA 16 denied",
+      "passed": true,
+      "details": "NFPA_BLOCKED_DEFAULT_SBC_ONLY"
+    },
+    {
+      "name": "Explicit NFPA 11-2021 page access",
+      "passed": true,
+      "details": "RESULTS"
+    },
+    {
+      "name": "Default NFPA 11 denied",
+      "passed": true,
+      "details": "NFPA_BLOCKED_DEFAULT_SBC_ONLY"
+    },
+    {
+      "name": "Explicit NFPA 13-2019 page access",
+      "passed": true,
+      "details": "RESULTS"
+    },
+    {
+      "name": "Default NFPA 13 denied",
+      "passed": true,
+      "details": "NFPA_BLOCKED_DEFAULT_SBC_ONLY"
+    },
+    {
+      "name": "Explicit multiple editions require choice 13",
+      "passed": true,
+      "details": "EDITION_SELECTION_REQUIRED"
+    },
+    {
+      "name": "No substitution 2022 for 2019 13",
+      "passed": true,
+      "details": "REFERENCED_EDITION_SUBSTITUTION_BLOCKED"
+    },
+    {
+      "name": "Explicit multiple editions require choice 72",
+      "passed": true,
+      "details": "EDITION_SELECTION_REQUIRED"
+    },
+    {
+      "name": "No substitution 2022 for 2019 72",
+      "passed": true,
+      "details": "REFERENCED_EDITION_SUBSTITUTION_BLOCKED"
+    },
+    {
+      "name": "Supporting source explicit CFI-I",
+      "passed": true,
+      "details": {
+        "status": "RESULTS",
+        "pages": [
+          7,
+          47,
+          55,
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "name": "Supporting source default blocked CFI-I",
+      "passed": true,
+      "details": "BLOCKED_NO_EXPLICIT_SUPPORTING_SOURCE_REQUEST"
+    },
+    {
+      "name": "Supporting source explicit FPH",
+      "passed": true,
+      "details": {
+        "status": "RESULTS",
+        "pages": [
+          129,
+          171,
+          175,
+          180,
+          182
+        ]
+      }
+    },
+    {
+      "name": "Supporting source default blocked FPH",
+      "passed": true,
+      "details": "BLOCKED_NO_EXPLICIT_SUPPORTING_SOURCE_REQUEST"
+    },
+    {
+      "name": "2022 scan still routed separately",
+      "passed": true,
+      "details": "IMAGE_REVIEW_REQUIRED"
+    },
+    {
+      "name": "Manifest identity, version, no local executor, skill front matter and icon paths",
+      "passed": true,
+      "details": "Local checks against selected documented requirements; not a platform validation."
+    }
+  ],
+  "local_package_preflight": "PASS (selected structural checks; not official portal validation)",
+  "external_validation": {
+    "github_push": "NOT_PERFORMED_NO_AUTHORIZED_WRITE_TOOL",
+    "chatgpt_upload": "NOT_PERFORMED_NO_AUTHORIZED_ACCOUNT_TOOL",
+    "chatgpt_live_invocation": "NOT_PERFORMED"
+  },
+  "scope": "Software and extraction checks only, not engineering validation or official approval."
+}
