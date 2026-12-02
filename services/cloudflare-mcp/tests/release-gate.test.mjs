@@ -101,7 +101,9 @@ test("configured staging advertises OAuth and protects MCP before consent", asyn
     const handle = (await consent.text()).match(/name="handle" value="([^"]+)"/)[1];
     const body = new URLSearchParams({ handle, decision: "allow" });
     const submit = (headers) => check("/authorize", { method: "POST", body, headers, redirect: "manual" });
-    assert.equal((await submit({})).status, 400);
+    const missingConsentCookie = await submit({});
+    assert.equal(missingConsentCookie.status, 400);
+    assert.match(await missingConsentCookie.text(), /ConsultX Staging approval lost its browser session/);
     const cookie = consent.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
     const upstream = await submit({ Cookie: cookie });
     assert.equal(upstream.status, 302);
@@ -109,7 +111,17 @@ test("configured staging advertises OAuth and protects MCP before consent", asyn
     assert.equal(google.origin, "https://accounts.google.com");
     assert.equal(google.searchParams.get("redirect_uri"), origin + "/oauth/google/callback");
     assert.equal(google.searchParams.get("code_challenge_method"), "S256");
-    assert.equal((await check("/oauth/google/callback?state=" + google.searchParams.get("state"))).status, 400);
+    const callback = "/oauth/google/callback?state=" + google.searchParams.get("state");
+    const missingCallbackCookie = await check(callback);
+    assert.equal(missingCallbackCookie.status, 400);
+    assert.match(await missingCallbackCookie.text(), /Google callback lost its browser session/);
+    const upstreamCookie = upstream.headers.getSetCookie()
+      .find((value) => value.startsWith("__Host-oauth-upstream-")).split(";")[0];
+    const denied = await check(callback + "&error=access_denied", {
+      headers: { Cookie: upstreamCookie }, redirect: "manual"
+    });
+    assert.equal(denied.status, 302);
+    assert.equal(new URL(denied.headers.get("location")).searchParams.get("error"), "access_denied");
   } finally {
     await worker.stop();
   }
