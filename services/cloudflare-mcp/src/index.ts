@@ -22,6 +22,14 @@ function result(value: Record<string, unknown>) {
   };
 }
 
+function safeCalculation(run: () => Record<string, unknown>) {
+  try { return result(run()); }
+  catch (error) {
+    if (!(error instanceof RangeError || error instanceof TypeError)) throw error;
+    return { ...result({ error: error.message, status: "INVALID_INPUT", approval: "NOT_APPROVED" }), isError: true as const };
+  }
+}
+
 function createServer() {
   const server = new McpServer({ name: "consultx-engineering", version: VERSION });
 
@@ -31,7 +39,7 @@ function createServer() {
       flow_lpm: z.number().min(0.01).max(1_000_000),
       duration_min: z.number().min(0.01).max(1440)
     }
-  }, (args) => result(calculateWaterStorage(args)));
+  }, (args) => safeCalculation(() => calculateWaterStorage(args)));
 
   server.registerTool("calculate_density_area_flow", {
     description: "Calculate density times area as a preliminary theoretical flow. Does not determine code density, remote area, sprinkler demand, or hose allowance.",
@@ -39,17 +47,17 @@ function createServer() {
       density_mm_min: z.number().min(0.01).max(100),
       area_m2: z.number().min(0.01).max(100_000)
     }
-  }, (args) => result(calculateDensityAreaFlow(args)));
+  }, (args) => safeCalculation(() => calculateDensityAreaFlow(args)));
 
   server.registerTool("calculate_pipe_friction", {
-    description: "Estimate steady water friction loss in one straight full pipe using the SI Hazen-Williams equation. Excludes fittings, elevation, valves, pump selection and network calculations.",
+    description: "Estimate steady water friction loss in one straight full pipe using the SI Hazen-Williams equation. Excludes fittings, elevation, valves, pump selection and network calculations. Pilot velocity must not exceed 10 m/s (not a code limit); low estimated Reynolds number is flagged.",
     inputSchema: {
       flow_lpm: z.number().min(0.01).max(100_000),
       length_m: z.number().min(0.01).max(10_000),
       diameter_mm: z.number().min(10).max(2000),
       c_factor: z.number().min(50).max(160)
     }
-  }, (args) => result(calculatePipeFriction(args)));
+  }, (args) => safeCalculation(() => calculatePipeFriction(args)));
 
   return server;
 }
