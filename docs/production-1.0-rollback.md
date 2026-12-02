@@ -2,16 +2,34 @@
 
 ## Before any deployment
 
-1. Authenticate Wrangler through an owner-controlled account; never paste the
-   token into chat, command arguments, repository files, or CI logs.
-2. Export the current Worker configuration, bindings, routes, secrets names
-   (not secret values), compatibility date, and the active deployment ID.
-3. Record the Git commit and SHA-256 of the exact bundle to be deployed.
-4. Deploy only `consultx-engineering-mcp-staging`; do not reuse the production
-   Worker name or route.
-5. Run initialize, protocol negotiation, tools/list, all three regression calls,
-   invalid-input rejection, OAuth, unauthorized, cross-tenant, load, and
-   recovery checks against staging.
+1. Use the owner's existing read access to the Cloudflare account containing
+   `consultx-engineering-mcp`. Run read commands from `services/cloudflare-mcp`.
+   `wrangler deployments status --name consultx-engineering-mcp --env production --json`
+   identifies the active deployment. Capture its deployment ID, timestamp and
+   **every version ID with its traffic percentage**, including a gradual rollout.
+2. In a private backup directory, export the code and configuration for each
+   active version by full ID. The Cloudflare API accepts
+   `GET /accounts/{account_id}/workers/workers/{worker_name}/versions/{version_id}?include=modules`.
+   Match the returned version ID, verify the entry point, decode the module bytes
+   and record each module's name, content type and SHA-256. An unpinned export
+   of the most recently uploaded script requires independent proof that the
+   bytes belong to the serving version.
+3. Capture the Worker settings, compatibility dates and flags, bindings,
+   workers.dev status, custom domains, zone routes and schedules. Inventory
+   secret binding names and confirm recovery access in the owner's secret store.
+   For stateful bindings or static assets, verify the relevant resource recovery
+   procedure or snapshot with its owner. Keep customer data and private exports
+   in approved private storage.
+4. Read the active deployment and routing configuration again. If either changed
+   during capture, repeat the affected capture. Reopen the archived files,
+   verify the checksums and recheck the version and traffic mapping. Record the
+   SHA-256 of the verified manifest as the backup identifier. Record the candidate
+   Git commit and bundle checksum separately.
+5. Present the **verified backup identifier**, active version mapping and
+   proposed destination `staging` / `consultx-engineering-mcp-staging` to the
+   owner. Obtain explicit staging deployment approval before any upload or
+   deployment. After deployment, run protocol, tool, access-control and recovery
+   checks on staging. Production promotion has its own approval.
 
 ## Rollback trigger
 
@@ -21,18 +39,25 @@ mismatch. Stop further promotion and preserve logs and deployment identifiers.
 
 ## Staging rollback
 
-Use Cloudflare deployment history to roll the staging Worker back to the
-recorded preceding deployment. Re-run health, readiness, initialize, tools/list,
-and the three calculation calls. If rollback itself fails, disable only the
-staging route; do not alter production.
+For an approved staging recovery with a previous single version, target its
+recorded **version ID** on the staging Worker. Confirm the resulting active
+version and traffic, then check health, expected readiness and access policy.
+When staging first launches, a previous staging version may be unavailable.
+Agree on a staging-only recovery action for that first deployment.
 
 ## Production rollback
 
-Production promotion requires explicit owner approval after every gate passes.
-If a promoted release fails, restore the recorded v1.4.0-pilot deployment by
-deployment ID using Cloudflare's rollback mechanism, then verify the live
-health response reports the expected version and the three baseline tools.
-Do not recreate the old Worker from memory or overwrite secrets during rollback.
+Production recovery requires authorization for that action. For a recorded
+single-version deployment, Wrangler takes the **Worker version ID** as its
+argument. A rollback creates a new deployment that sends 100% of traffic to
+that version. For a recorded split, restoring the original state requires a
+deployment with the captured version IDs and their original weights.
+
+Confirm the versions still exist and their bindings and schema migrations
+remain compatible. Restore separately changed routes, triggers or backing data
+through their own approved procedures. Verify the new deployment ID, version
+weights, health and three baseline calculations after recovery.
+[Cloudflare rollback behavior](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 
 ## Evidence to retain
 

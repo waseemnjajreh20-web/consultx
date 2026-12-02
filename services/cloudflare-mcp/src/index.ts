@@ -6,11 +6,12 @@ import {
   calculatePipeFriction,
   calculateWaterStorage
 } from "./calculations.mjs";
-import { isProductionBlocked, productionBlockedResponse } from "./release-gate.mjs";
+import { releaseBlock } from "./release-gate.mjs";
 
 type Env = { RELEASE_CHANNEL: string };
 
 const VERSION = "1.0.0-staging.1";
+const responseHeaders = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 
 function result(value: Record<string, unknown>) {
   return {
@@ -60,25 +61,26 @@ const mcpHandler = createMcpHandler(createServer, {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    const block = releaseBlock(env.RELEASE_CHANNEL, url.hostname);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({
         service: "ConsultX Engineering",
         version: VERSION,
         status: "ok",
         release_channel: env.RELEASE_CHANNEL,
-        tools: ["calculate_water_storage", "calculate_density_area_flow", "calculate_pipe_friction"],
+        tools: block ? [] : ["calculate_water_storage", "calculate_density_area_flow", "calculate_pipe_friction"],
         approval: "NOT_APPROVED"
-      }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+      }, { headers: responseHeaders });
     }
     if (request.method === "GET" && url.pathname === "/ready") {
       return Response.json({
-        ready: !isProductionBlocked(env.RELEASE_CHANNEL),
+        ready: block === null,
+        ...block,
         production_gate: "BLOCKED_PENDING_OAUTH_TENANT_ISOLATION_AND_OWNER_APPROVAL"
-      }, { status: isProductionBlocked(env.RELEASE_CHANNEL) ? 503 : 200 });
+      }, { status: block ? 503 : 200, headers: responseHeaders });
     }
-    if (url.pathname === "/mcp" && isProductionBlocked(env.RELEASE_CHANNEL)) {
-      return productionBlockedResponse();
-    }
+    if (url.pathname !== "/mcp") return new Response(null, { status: 404, headers: responseHeaders });
+    if (block) return Response.json(block, { status: 503, headers: responseHeaders });
     return mcpHandler(request, env, ctx);
   }
 } satisfies ExportedHandler<Env>;

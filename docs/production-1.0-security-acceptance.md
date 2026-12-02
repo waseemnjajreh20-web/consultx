@@ -10,13 +10,26 @@
   `NOT_APPROVED`.
 - The official Worker candidate uses Cloudflare Agents 0.34.1 and MCP server
   SDK 2.4.0 with Streamable HTTP compatibility.
-- Production mode rejects `/mcp` with HTTP 503 until the release gate is
-  deliberately removed after acceptance.
+- In the candidate, both staging and production return HTTP 503 on `/mcp` and
+  `/ready` while the hosted gates are closed. Loopback tests exercise the actual
+  Worker entry point with each environment's Wrangler configuration.
 - GitHub CI passed plugin schema validation, package integrity, dependency
   audit, static security checks, optional-engine tests, Worker tests, Node
   20/22 bridge tests, TypeScript checking, and a Wrangler dry-run build.
 
 ## Open security gates
+
+| Staging OAuth setting at PR #41 revision `41f672d` | Status |
+|---|---|
+| Identity provider | `NOT_CONFIGURED` |
+| Issuer | `NOT_CONFIGURED` |
+| Protected resource identifier (audience) | `NOT_CONFIGURED` |
+
+`staging` selects Worker `consultx-engineering-mcp-staging`. OAuth resource
+registration and client consent require separate configuration with the selected
+provider. The V55 sample policy contains placeholders. The status table describes
+the candidate configuration and the owner's inventory. Hosted account settings
+require authenticated inspection.
 
 - A real OAuth 2.1 authorization server, login, per-client consent, revocation,
   rotation, and negative-token tests are not configured.

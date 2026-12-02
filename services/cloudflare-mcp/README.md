@@ -8,9 +8,13 @@ directory.
 Production deployment is intentionally blocked until a real OAuth 2.1 login
 and consent flow, per-user/project isolation, rate limiting, audit storage,
 negative authorization tests, rollback evidence, and owner approval exist.
-The `/ready` endpoint returns HTTP 503 when configured for `production` until
-those gates are implemented.
+In the staging configuration, the OAuth provider, issuer, and protected resource
+identifier each have status `NOT_CONFIGURED`. The configured Worker name is
+`consultx-engineering-mcp-staging`. Both hosted channels return HTTP 503 on
+`/mcp` and `/ready`. Liveness is available on `/health`. Local MCP development
+requires the `local` channel and a loopback request hostname.
 
-Run `npm ci`, `npm test`, and `npm run check`. Use only `deploy:staging` before
-the acceptance evidence is complete. Do not place tokens, customer files, or
-licensed standards in this package or Wrangler variables.
+Run `npm ci`, `npm test`, and `npm run check`. For a remote staging deployment,
+present the verified production backup identifier and staging Worker name to
+the owner and wait for explicit approval. See the
+[backup and rollback procedure](../../docs/production-1.0-rollback.md).
