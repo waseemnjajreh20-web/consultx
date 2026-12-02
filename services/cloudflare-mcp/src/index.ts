@@ -8,7 +8,9 @@ import {
 } from "./calculations.mjs";
 import { releaseBlock } from "./release-gate.mjs";
 
-type Env = { RELEASE_CHANNEL: string };
+import { createStagingOAuth, stagingOAuthReady, type OAuthBindings } from "./staging-oauth";
+
+type Env = OAuthBindings & { RELEASE_CHANNEL: string };
 
 const VERSION = "1.0.0-staging.1";
 const responseHeaders = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
@@ -61,14 +63,15 @@ const mcpHandler = createMcpHandler(createServer, {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    const block = releaseBlock(env.RELEASE_CHANNEL, url.hostname);
+    const oauthReady = stagingOAuthReady(env, url.origin);
+    const block = oauthReady ? null : releaseBlock(env.RELEASE_CHANNEL, url.hostname);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({
         service: "ConsultX Engineering",
         version: VERSION,
         status: "ok",
         release_channel: env.RELEASE_CHANNEL,
-        tools: block ? [] : ["calculate_water_storage", "calculate_density_area_flow", "calculate_pipe_friction"],
+        tools: block || oauthReady ? [] : ["calculate_water_storage", "calculate_density_area_flow", "calculate_pipe_friction"],
         approval: "NOT_APPROVED"
       }, { headers: responseHeaders });
     }
@@ -78,6 +81,10 @@ export default {
         ...block,
         production_gate: "BLOCKED_PENDING_OAUTH_TENANT_ISOLATION_AND_OWNER_APPROVAL"
       }, { status: block ? 503 : 200, headers: responseHeaders });
+    }
+    if (oauthReady) {
+      const provider = createStagingOAuth<Env>(url.origin, mcpHandler);
+      return provider.fetch(request, env as Parameters<typeof provider.fetch>[1], ctx);
     }
     if (url.pathname !== "/mcp") return new Response(null, { status: 404, headers: responseHeaders });
     if (block) return Response.json(block, { status: 503, headers: responseHeaders });
