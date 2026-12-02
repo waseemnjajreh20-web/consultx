@@ -103,8 +103,18 @@ class WorkerSnapshotTests(unittest.TestCase):
                 ws.save(self.output, ACCOUNT, {**self.export, key: value})
         self.assertFalse(self.output.exists())
 
+    def test_zero_percent_version_is_retained_for_recovery(self):
+        for key in ("history_before", "history_after"):
+            self.export[key][0]["versions"] = [
+                {"version_id": BLUE, "percentage": 100}, {"version_id": GREEN, "percentage": 0}
+            ]
+        snapshot, checksum = ws.save(self.output, ACCOUNT, self.export)
+        self.assertEqual(snapshot["traffic"], {BLUE: 100, GREEN: 0})
+        self.assertIn(GREEN, ws.verify(self.output, ACCOUNT, checksum)["versions"])
+
     def test_incomplete_or_invalid_traffic_is_rejected(self):
         for versions in ([], [{"version_id": BLUE, "percentage": 70}],
+                         [{"version_id": BLUE, "percentage": 101}, {"version_id": GREEN, "percentage": -1}],
                          [{"version_id": BLUE, "percentage": 70}, {"version_id": BLUE, "percentage": 30}],
                          [{"version_id": "unversioned", "percentage": 100}]):
             with self.subTest(versions=versions), self.assertRaises(ValueError):

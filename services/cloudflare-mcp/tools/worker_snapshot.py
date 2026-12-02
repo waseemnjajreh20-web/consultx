@@ -101,7 +101,7 @@ def traffic(deployment):
         percentage = item["percentage"]
         require(isinstance(version, str) and UUID.fullmatch(version) and version not in weights,
                 "Invalid or duplicate deployment version ID.")
-        require(type(percentage) in (float, int) and 0 < percentage <= 100, "Invalid traffic percentage.")
+        require(type(percentage) in (float, int) and 0 <= percentage <= 100, "Invalid traffic percentage.")
         weights[version] = percentage
     require(sum(Decimal(str(weight)) for weight in weights.values()) == 100, "Traffic must total 100%.")
     return weights
