@@ -32,3 +32,31 @@ sign in with the test account, and ask it to run `calculate_water_storage`
 with 100 L/min and 60 minutes. Verify that it returns 6,000 L.
 
 Run `npm ci`, `npm test`, and `npm run check` for local verification.
+
+## Engineering QA
+
+The pipe-friction tool rejects velocities above 10 m/s. This is an operating
+limit of the tool. The Reynolds screening estimate assumes a kinematic
+viscosity of 1.0 × 10⁻⁶ m²/s, representative of water near 20 °C. Values
+below 4,000 trigger a model suitability warning. Storage of 100,000 m³ or
+more and density-area flow of 100,000 L/min or more trigger project-scale
+review warnings. These are engineering review triggers. The formulas and
+valid numeric results are preserved.
+
+All three tools accept an optional `code_reference` with `document`,
+`edition`, and `section`. The Worker looks up that exact locator in the
+optional private KV binding `VERIFIED_CODE_REFERENCES`. Keys are JSON
+arrays in the order document, edition, section. Only records curated by
+the authorized source reviewer may be written there. Records carry the
+same document, edition and section, plus `verification_status` equal to
+`VERIFIED_PRIMARY`, a positive `pdf_page`, `source_sha256` and a
+`source_locator`. Keep licensed source text outside the binding and this
+repository. The binding is currently unconfigured. A matched record
+supplies provenance for the reviewer. Every calculation retains
+`ENGINEER_REVIEW_REQUIRED` and `NOT_APPROVED`.
+
+The QA tests send requests directly to the Worker runtime without ChatGPT
+client validation. The hosted acceptance run requires an authenticated
+Staging client and a deployed candidate revision. Confirm an ordinary tool
+call passes, a valid Bearer token with invalid tool arguments produces an
+MCP error without calculation output, and unauthenticated calls return 401.

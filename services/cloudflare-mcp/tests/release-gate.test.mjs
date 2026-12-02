@@ -97,11 +97,15 @@ test("configured staging advertises OAuth and protects MCP before consent", asyn
     });
     const consent = await check("/authorize?" + query);
     assert.equal(consent.status, 200);
-    assert.match(consent.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+    const policy = consent.headers.get("content-security-policy");
+    assert.match(policy, /frame-ancestors 'none'/);
+    assert.ok(policy.split("; ").includes("form-action 'self' https://accounts.google.com https://chatgpt.com"));
     const handle = (await consent.text()).match(/name="handle" value="([^"]+)"/)[1];
     const body = new URLSearchParams({ handle, decision: "allow" });
     const submit = (headers) => check("/authorize", { method: "POST", body, headers, redirect: "manual" });
-    assert.equal((await submit({})).status, 400);
+    const missingConsentCookie = await submit({});
+    assert.equal(missingConsentCookie.status, 400);
+    assert.match(await missingConsentCookie.text(), /ConsultX Staging approval lost its browser session/);
     const cookie = consent.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
     const upstream = await submit({ Cookie: cookie });
     assert.equal(upstream.status, 302);
@@ -109,7 +113,79 @@ test("configured staging advertises OAuth and protects MCP before consent", asyn
     assert.equal(google.origin, "https://accounts.google.com");
     assert.equal(google.searchParams.get("redirect_uri"), origin + "/oauth/google/callback");
     assert.equal(google.searchParams.get("code_challenge_method"), "S256");
-    assert.equal((await check("/oauth/google/callback?state=" + google.searchParams.get("state"))).status, 400);
+    const callback = "/oauth/google/callback?state=" + google.searchParams.get("state");
+    const missingCallbackCookie = await check(callback);
+    assert.equal(missingCallbackCookie.status, 400);
+    assert.match(await missingCallbackCookie.text(), /Google callback lost its browser session/);
+    const upstreamCookie = upstream.headers.getSetCookie()
+      .find((value) => value.startsWith("__Host-oauth-upstream-")).split(";")[0];
+    const denied = await check(callback + "&error=access_denied", {
+      headers: { Cookie: upstreamCookie }, redirect: "manual"
+    });
+    assert.equal(denied.status, 302);
+    assert.equal(new URL(denied.headers.get("location")).searchParams.get("error"), "access_denied");
+  } finally {
+    await worker.stop();
+  }
+});
+
+test("QA-001 and QA-003 enforce validation and velocity on direct Worker MCP requests", async () => {
+  const pipe = { flow_lpm: 500, length_m: 100, diameter_mm: 100, c_factor: 120 };
+  const worker = await unstable_dev("src/index.ts", {
+    config: "wrangler.jsonc", local: true, port: 0, logLevel: "error",
+    experimental: { disableExperimentalWarning: true, disableDevRegistry: true, watch: false }
+  });
+  let id = 0;
+  async function request(method, params = {}) {
+    const response = await worker.fetch("http://127.0.0.1/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    return JSON.parse(body.startsWith("{") ? body : body.split("\n").find((line) => line.startsWith("data: ")).slice(6));
+  }
+  const call = (name, args) => request("tools/call", { name, arguments: args });
+
+  try {
+    const { result: { tools } } = await request("tools/list");
+    assert.match(tools.find(({ name }) => name === "calculate_pipe_friction").description, /above 10 m\/s/);
+    for (const { name, inputSchema: { properties } } of tools) {
+      const fields = Object.entries(properties).filter(([key]) => key !== "code_reference");
+      const base = Object.fromEntries(fields.map(([key, { minimum }]) => [key, minimum]));
+      assert.equal((await call(name, base)).result.structuredContent.approval, "NOT_APPROVED");
+      for (const [key, { minimum, maximum }] of fields) {
+        const { [key]: removed, ...omitted } = base;
+        for (const args of [
+          omitted, { ...base, extra_field: 1 },
+          ...[minimum / 2, maximum + 1, 0, -1, "42", null].map((value) => ({ ...base, [key]: value }))
+        ]) {
+          const response = await call(name, args);
+          assert.ok(response.error || response.result?.isError === true, name + " " + key);
+          assert.equal(response.result?.structuredContent, undefined);
+        }
+      }
+    }
+    for (const velocity of [9.999, 10, 10.001]) {
+      const flow_lpm = velocity * (Math.PI * 0.1 ** 2 / 4) * 60_000;
+      const { result } = await call("calculate_pipe_friction", { ...pipe, flow_lpm });
+      if (velocity <= 10) {
+        assert.ok(!result.isError);
+        assert.ok(result.structuredContent.pressure_loss_kpa > 0);
+      } else {
+        assert.equal(result.isError, true);
+        assert.equal(result.structuredContent.error, "PIPE_VELOCITY_LIMIT_EXCEEDED");
+        assert.equal(result.structuredContent.pressure_loss_kpa, undefined);
+      }
+    }
+    const { result } = await call("calculate_water_storage", {
+      flow_lpm: 100, duration_min: 60,
+      code_reference: { document: "SBC 801", edition: "2024", section: "fixture" }
+    });
+    assert.equal(result.structuredContent.usable_volume_m3, 6);
+    assert.equal(result.structuredContent.code_reference.status, "SOURCE_UNAVAILABLE");
+    assert.equal(result.structuredContent.approval, "NOT_APPROVED");
   } finally {
     await worker.stop();
   }

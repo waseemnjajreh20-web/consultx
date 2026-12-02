@@ -4,13 +4,15 @@ import { z } from "zod";
 import {
   calculateDensityAreaFlow,
   calculatePipeFriction,
-  calculateWaterStorage
+  calculateWaterStorage,
+  MAX_PIPE_VELOCITY_M_S
 } from "./calculations.mjs";
+import { codeReferenceSchema, getCodeReference } from "./code-reference.mjs";
 import { releaseBlock } from "./release-gate.mjs";
 
 import { createStagingOAuth, stagingOAuthReady, type OAuthBindings } from "./staging-oauth";
 
-type Env = OAuthBindings & { RELEASE_CHANNEL: string };
+type Env = OAuthBindings & { RELEASE_CHANNEL: string; VERIFIED_CODE_REFERENCES?: KVNamespace };
 
 const VERSION = "1.0.0-staging.1";
 const responseHeaders = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
@@ -18,47 +20,68 @@ const responseHeaders = { "cache-control": "no-store", "x-content-type-options":
 function result(value: Record<string, unknown>) {
   return {
     content: [{ type: "text" as const, text: JSON.stringify(value) }],
-    structuredContent: value
+    structuredContent: value,
+    ...(value.error ? { isError: true } : {})
   };
 }
 
-function createServer() {
+function createServer(referenceStore: KVNamespace | undefined) {
+  async function withReference(
+    calculated: Record<string, unknown>,
+    reference: z.output<typeof codeReferenceSchema> | undefined
+  ) {
+    const evidence = await getCodeReference(referenceStore, reference);
+    return result({
+      ...calculated,
+      code_reference: evidence,
+      ...(evidence.status === "VERIFIED_REFERENCE_LOCATED" ? {
+        reference_status: "Verified source locator found. Project applicability and compliance require engineering review."
+      } : {})
+    });
+  }
+
   const server = new McpServer({ name: "consultx-engineering", version: VERSION });
 
   server.registerTool("calculate_water_storage", {
     description: "Calculate theoretical usable water volume from a supplied constant total flow and duration. Does not determine code-required flow, duration, or gross tank size.",
-    inputSchema: {
+    inputSchema: z.strictObject({
       flow_lpm: z.number().min(0.01).max(1_000_000),
-      duration_min: z.number().min(0.01).max(1440)
-    }
-  }, (args) => result(calculateWaterStorage(args)));
+      duration_min: z.number().min(0.01).max(1440),
+      code_reference: codeReferenceSchema.optional()
+    })
+  }, ({ code_reference, ...args }) => withReference(calculateWaterStorage(args), code_reference));
 
   server.registerTool("calculate_density_area_flow", {
     description: "Calculate density times area as a preliminary theoretical flow. Does not determine code density, remote area, sprinkler demand, or hose allowance.",
-    inputSchema: {
+    inputSchema: z.strictObject({
       density_mm_min: z.number().min(0.01).max(100),
-      area_m2: z.number().min(0.01).max(100_000)
-    }
-  }, (args) => result(calculateDensityAreaFlow(args)));
+      area_m2: z.number().min(0.01).max(100_000),
+      code_reference: codeReferenceSchema.optional()
+    })
+  }, ({ code_reference, ...args }) => withReference(calculateDensityAreaFlow(args), code_reference));
 
   server.registerTool("calculate_pipe_friction", {
-    description: "Estimate steady water friction loss in one straight full pipe using the SI Hazen-Williams equation. Excludes fittings, elevation, valves, pump selection and network calculations.",
-    inputSchema: {
+    description: `Estimate steady water friction loss in a straight full pipe using SI Hazen-Williams. The tool rejects velocities above ${MAX_PIPE_VELOCITY_M_S} m/s as an operating limit. Low Reynolds numbers trigger a model applicability warning. Excludes fittings, elevation, valves, pump selection and network calculations.`,
+    inputSchema: z.strictObject({
       flow_lpm: z.number().min(0.01).max(100_000),
       length_m: z.number().min(0.01).max(10_000),
       diameter_mm: z.number().min(10).max(2000),
-      c_factor: z.number().min(50).max(160)
-    }
-  }, (args) => result(calculatePipeFriction(args)));
+      c_factor: z.number().min(50).max(160),
+      code_reference: codeReferenceSchema.optional()
+    })
+  }, ({ code_reference, ...args }) => withReference(calculatePipeFriction(args), code_reference));
 
   return server;
 }
 
-const mcpHandler = createMcpHandler(createServer, {
-  route: "/mcp",
-  legacy: "stateless",
-  responseMode: "auto"
-});
+function mcpHandler(request: Request, env: Env, ctx: ExecutionContext) {
+  const handler = createMcpHandler(() => createServer(env.VERIFIED_CODE_REFERENCES), {
+    route: "/mcp",
+    legacy: "stateless",
+    responseMode: "auto"
+  });
+  return handler(request, env, ctx);
+}
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

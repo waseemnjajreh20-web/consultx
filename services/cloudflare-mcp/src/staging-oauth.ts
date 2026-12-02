@@ -1,4 +1,5 @@
 import OAuthProvider, {
+  AuthorizationError,
   authorizationErrorRedirect,
   insufficientScope,
   type OAuthHelpers,
@@ -38,8 +39,8 @@ function redirect(location: string, headers: Headers) {
   return new Response(null, { status: 302, headers });
 }
 
-function authorizationFailed() {
-  return new Response("ConsultX Staging could not authorize this request.", {
+function authorizationFailed(message = "ConsultX Staging could not authorize this request. Start a new connection in ChatGPT.") {
+  return new Response(message, {
     status: 400,
     headers: { "cache-control": "no-store", "content-type": "text/plain; charset=utf-8" }
   });
@@ -62,22 +63,26 @@ async function authorize(request: Request, env: OAuthEnv) {
 
       const consent = await oauth.beginConsent(auth);
       consent.headers.set("content-type", "text/html; charset=utf-8");
-      consent.headers.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+      // Chromium checks form-action on redirect destinations as well as the POST target.
+      consent.headers.set("content-security-policy",
+        "default-src 'none'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com https://chatgpt.com; base-uri 'none'");
       const handle = consent.handle.replace(/[^\w-]/g, (character) => "&#" + character.charCodeAt(0) + ";");
       return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><title>ConsultX Staging</title>
         <h1>Connect ChatGPT to ConsultX Staging</h1>
         <p>Allow ChatGPT to run the three preliminary water and pipe calculations using your authorized Google test account?</p>
         <form action="/authorize" method="post">
           <input type="hidden" name="handle" value="${handle}">
-          <button name="decision" value="allow">Allow and sign in with Google</button>
-          <button name="decision" value="deny">Deny</button>
+          <button type="submit" name="decision" value="allow">Allow and sign in with Google</button>
+          <button type="submit" name="decision" value="deny">Deny</button>
         </form></html>`, { headers: consent.headers });
     }
 
     if (url.pathname === "/authorize" && request.method === "POST") {
       const form = await request.formData();
       const handle = form.get("handle");
-      if (typeof handle !== "string") return authorizationFailed();
+      if (typeof handle !== "string" || !handle) {
+        return authorizationFailed("ConsultX Staging approval was incomplete. Start a new connection in ChatGPT.");
+      }
       if (form.get("decision") === "deny") {
         const denied = await oauth.denyConsent(request, handle);
         return new Response(null, { status: 302, headers: denied.headers });
@@ -134,7 +139,21 @@ async function authorize(request: Request, env: OAuthEnv) {
       return redirect(completed.redirectTo, upstream.headers);
     }
     return new Response(null, { status: 404 });
-  } catch {
+  } catch (error) {
+    const callback = url.pathname === "/oauth/google/callback";
+    if (error instanceof AuthorizationError) {
+      if (error.description.startsWith("This authorization was not started in this browser") ||
+          error.description.startsWith("This authorization belongs to a different browser session")) {
+        const step = callback ? "Google callback" : "ConsultX Staging approval";
+        return authorizationFailed(`${step} lost its browser session. Restart Connect from ChatGPT in one browser tab with cookies enabled.`);
+      }
+      if (error.description.startsWith("This authorization expired or was already used")) {
+        return authorizationFailed("This connection attempt expired or was already used. Start a new connection in ChatGPT.");
+      }
+    }
+    if (callback) {
+      return authorizationFailed("ConsultX Staging could not finish verifying the Google sign-in. Reconnect from ChatGPT using your approved Google test account.");
+    }
     return authorizationFailed();
   }
 }
