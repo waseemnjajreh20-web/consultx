@@ -4,14 +4,17 @@ on:
     branches:
       - main
       - 'feature/consultx-mcp-bridge'
+      - 'codex/**'
     paths:
       - 'services/mcp-server/**'
+      - 'services/cloudflare-mcp/**'
       - 'supabase/functions/consultx-mcp/**'
       - 'supabase/config.toml'
       - '.github/workflows/consultx-mcp.yml'
   pull_request:
     paths:
       - 'services/mcp-server/**'
+      - 'services/cloudflare-mcp/**'
       - 'supabase/functions/consultx-mcp/**'
       - 'supabase/config.toml'
       - '.github/workflows/consultx-mcp.yml'
@@ -19,7 +22,7 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  bridge-test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -40,3 +43,27 @@ jobs:
       - name: MCP local protocol, mock backend and synthetic workflow tests
         working-directory: services/mcp-server
         run: npm test
+  cloudflare-worker-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/cloudflare-mcp/package-lock.json
+      - name: Install locked Worker dependencies
+        working-directory: services/cloudflare-mcp
+        run: npm ci --ignore-scripts
+      - name: Run calculation and production-gate regressions
+        working-directory: services/cloudflare-mcp
+        run: npm test
+      - name: Type-check official MCP Worker
+        working-directory: services/cloudflare-mcp
+        run: npm run check
+      - name: Build staging bundle without deployment
+        working-directory: services/cloudflare-mcp
+        run: npx wrangler deploy --dry-run --env staging

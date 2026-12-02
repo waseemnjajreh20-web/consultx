@@ -6,6 +6,7 @@ import {
   calculatePipeFriction,
   calculateWaterStorage
 } from "./calculations.mjs";
+import { isProductionBlocked, productionBlockedResponse } from "./release-gate.mjs";
 
 type Env = { RELEASE_CHANNEL: string };
 
@@ -71,9 +72,12 @@ export default {
     }
     if (request.method === "GET" && url.pathname === "/ready") {
       return Response.json({
-        ready: env.RELEASE_CHANNEL !== "production",
+        ready: !isProductionBlocked(env.RELEASE_CHANNEL),
         production_gate: "BLOCKED_PENDING_OAUTH_TENANT_ISOLATION_AND_OWNER_APPROVAL"
-      }, { status: env.RELEASE_CHANNEL === "production" ? 503 : 200 });
+      }, { status: isProductionBlocked(env.RELEASE_CHANNEL) ? 503 : 200 });
+    }
+    if (url.pathname === "/mcp" && isProductionBlocked(env.RELEASE_CHANNEL)) {
+      return productionBlockedResponse();
     }
     return mcpHandler(request, env, ctx);
   }
