@@ -63,7 +63,9 @@ async function authorize(request: Request, env: OAuthEnv) {
 
       const consent = await oauth.beginConsent(auth);
       consent.headers.set("content-type", "text/html; charset=utf-8");
-      consent.headers.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+      // Chromium checks form-action on redirect destinations as well as the POST target.
+      consent.headers.set("content-security-policy",
+        "default-src 'none'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com https://chatgpt.com; base-uri 'none'");
       const handle = consent.handle.replace(/[^\w-]/g, (character) => "&#" + character.charCodeAt(0) + ";");
       return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><title>ConsultX Staging</title>
         <h1>Connect ChatGPT to ConsultX Staging</h1>

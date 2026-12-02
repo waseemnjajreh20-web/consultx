@@ -97,7 +97,9 @@ test("configured staging advertises OAuth and protects MCP before consent", asyn
     });
     const consent = await check("/authorize?" + query);
     assert.equal(consent.status, 200);
-    assert.match(consent.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+    const policy = consent.headers.get("content-security-policy");
+    assert.match(policy, /frame-ancestors 'none'/);
+    assert.ok(policy.split("; ").includes("form-action 'self' https://accounts.google.com https://chatgpt.com"));
     const handle = (await consent.text()).match(/name="handle" value="([^"]+)"/)[1];
     const body = new URLSearchParams({ handle, decision: "allow" });
     const submit = (headers) => check("/authorize", { method: "POST", body, headers, redirect: "manual" });
