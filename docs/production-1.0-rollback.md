@@ -31,6 +31,40 @@
    deployment. After deployment, run protocol, tool, access-control and recovery
    checks on staging. Production promotion has its own approval.
 
+### Capture and reopen the Worker export
+
+With an existing read credential bound to `CLOUDFLARE_API_TOKEN`, run from
+`services/cloudflare-mcp`. Set `CLOUDFLARE_ACCOUNT_ID` to the account shown in
+the owner's dashboard and `snapshot_path` to a new file in approved private
+storage. The collector uses authenticated GET requests against Cloudflare.
+
+```sh
+python3 -B tools/worker_snapshot.py capture "$CLOUDFLARE_ACCOUNT_ID" "$snapshot_path"
+```
+
+Keep the printed `manifest_sha256` separately in the owner's private change
+record. To verify the stored copy later, set `manifest_sha256` from that record
+and run the following command on the retrieved file.
+
+```sh
+python3 -B tools/worker_snapshot.py verify "$CLOUDFLARE_ACCOUNT_ID" "$snapshot_path" "$manifest_sha256"
+```
+
+The file includes the Worker identity, up to ten recent deployments, each
+active version's configuration and runtime modules, and two readings of
+settings, workers.dev, zone routes, custom domains, cron schedules and secret
+names. The manifest includes each module's byte count and SHA-256. The tool
+reopens the private file and verifies its contents before returning the digest.
+An offline check establishes integrity relative to the digest held by the
+owner. Keep the capture's authenticated origin with the change record.
+
+Before accepting the backup for deployment approval, inspect the recorded
+bindings, version features and Worker references. For anything the service
+uses outside this file, record the applicable backup or recovery evidence,
+including secret-store access, data, assets, external triggers or dependent
+services. Record the matching Git source revision if independently established.
+Direct export by the owner is also supported by the procedure above.
+
 ## Rollback trigger
 
 Rollback on any failed health/readiness check, tool regression, authentication
