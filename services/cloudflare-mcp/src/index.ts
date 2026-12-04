@@ -127,7 +127,7 @@ export default {
       }, { status: block ? 503 : 200, headers: responseHeaders });
     }
     if (oauthReady) {
-      const provider = createStagingOAuth<Env>(url.origin, mcpHandler);
+      const provider = createStagingOAuth<Env>(url.origin, mcpHandler, Boolean(env.CAD_SERVICE));
       return provider.fetch(request, env as Parameters<typeof provider.fetch>[1], ctx);
     }
     if (url.pathname !== "/mcp") return new Response(null, { status: 404, headers: responseHeaders });
