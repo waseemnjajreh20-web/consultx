@@ -8,6 +8,7 @@ import OAuthProvider, {
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 export type OAuthBindings = {
+  CAD_SERVICE?: Fetcher;
   OAUTH_KV?: KVNamespace;
   OAUTH_ORIGIN?: string;
   GOOGLE_CLIENT_ID?: string;
@@ -17,6 +18,7 @@ export type OAuthBindings = {
 
 type OAuthEnv = OAuthBindings & { OAUTH_PROVIDER: OAuthHelpers };
 type Identity = { email?: string };
+const drawings = "mcp:drawings";
 const scope = "mcp:calculations";
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 
@@ -59,7 +61,7 @@ async function authorize(request: Request, env: OAuthEnv) {
       }
       const auth = await oauth.parseAuthRequest(request);
       if (!chatgptRedirect(auth.redirectUri) || auth.codeChallengeMethod !== "S256" || !auth.codeChallenge ||
-          auth.scope.some((requested) => requested !== scope)) return authorizationFailed();
+          auth.scope.some((requested) => requested !== scope && !(requested === drawings && env.CAD_SERVICE && auth.scope.includes(scope)))) return authorizationFailed();
 
       const consent = await oauth.beginConsent(auth);
       consent.headers.set("content-type", "text/html; charset=utf-8");
@@ -71,6 +73,7 @@ async function authorize(request: Request, env: OAuthEnv) {
         <h1>Connect ChatGPT to ConsultX Staging</h1>
         <p>Allow ChatGPT to run the three preliminary water and pipe calculations using your authorized Google test account?</p>
         <form action="/authorize" method="post">
+        ${auth.scope.includes(drawings) ? '<label><input type="checkbox" name="drawings" value="yes">Also allow reading registered drawings and creating edited copies in your authorized projects.</label>' : ""}
           <input type="hidden" name="handle" value="${handle}">
           <button type="submit" name="decision" value="allow">Allow and sign in with Google</button>
           <button type="submit" name="decision" value="deny">Deny</button>
@@ -89,11 +92,13 @@ async function authorize(request: Request, env: OAuthEnv) {
       }
       if (form.get("decision") !== "allow") return authorizationFailed();
 
-      const approved = await oauth.approveConsent(request, handle, { scope: [scope] });
+      const allowDrawings = Boolean(env.CAD_SERVICE && form.get("drawings") === "yes");
+      const approved = await oauth.approveConsent(request, handle, { scope: allowDrawings ? [scope, drawings] : [scope] });
+      if (allowDrawings && !approved.request.scope.includes(drawings)) return authorizationFailed();
       const verifier = crypto.randomUUID() + crypto.randomUUID();
       const nonce = crypto.randomUUID();
       const upstream = await oauth.beginUpstream(approved.request, {
-        data: { verifier, nonce },
+        data: { verifier, nonce, allowDrawings },
         headers: approved.headers
       });
       const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
@@ -108,7 +113,7 @@ async function authorize(request: Request, env: OAuthEnv) {
     }
 
     if (url.pathname === "/oauth/google/callback" && request.method === "GET") {
-      const upstream = await oauth.finishUpstream<{ verifier: string; nonce: string }>(request);
+      const upstream = await oauth.finishUpstream<{ verifier: string; nonce: string; allowDrawings?: boolean }>(request);
       const deny = () => redirect(authorizationErrorRedirect(upstream.request, "access_denied"), upstream.headers);
       const code = url.searchParams.get("code");
       if (!code || url.searchParams.has("error")) return deny();
@@ -134,7 +139,7 @@ async function authorize(request: Request, env: OAuthEnv) {
 
       const completed = await oauth.completeAuthorization({
         request: upstream.request, userId: payload.sub, metadata: {},
-        scope: [scope], props: { email: payload.email }
+        scope: env.CAD_SERVICE && upstream.data.allowDrawings === true && upstream.request.scope.includes(drawings) ? [scope, drawings] : [scope], props: { email: payload.email }
       });
       return redirect(completed.redirectTo, upstream.headers);
     }
@@ -160,7 +165,8 @@ async function authorize(request: Request, env: OAuthEnv) {
 
 export function createStagingOAuth<Env extends OAuthBindings>(
   origin: string,
-  mcp: (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>
+  mcp: (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>,
+  enableDrawings = false
 ) {
   return new OAuthProvider<Env & OAuthEnv>({
     apiRoute: "/mcp",
@@ -185,7 +191,7 @@ export function createStagingOAuth<Env extends OAuthBindings>(
     },
     resourceMetadata: { resource: origin + "/mcp", authorization_servers: [origin] },
     requiredScopes: [scope],
-    scopesSupported: [scope],
+    scopesSupported: enableDrawings ? [scope, drawings] : [scope],
     accessTokenTTL: 900,
     refreshTokenTTL: 86400
   });
