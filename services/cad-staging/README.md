@@ -1,0 +1,4 @@
+# Private staging prototype
+Run integration.py from this directory with Node 22+ and the private R01 worker on PYTHONPATH with its dependencies installed. Synthetic files only. No engine source or client data in this directory.
+CAD_SERVICE points to gateway.mjs via a private service binding. BACKEND must terminate on a private authenticated transport to service.create_app(database, key, run). Never expose either component publicly (disable routes, workers.dev and preview URLs). The gateway trusts the upstream principal. The test substitutes loopback for that transport and supplies synthetic OAuth contexts. Upload and retrieval use internal HTTP directly, not ChatGPT. Provision grants out of band.
+Single writer SQLite serializes processing. No hostile file isolation, quotas, encryption/retention policy, tamper-resistant audit or deployment configuration. Require these and hosted identity, file, rollback and engineering acceptance before release.
