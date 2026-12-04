@@ -1,3 +1,4 @@
+import { cadAccess } from "./cad-access.mjs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
@@ -25,7 +26,7 @@ function result(value: Record<string, unknown>) {
   };
 }
 
-function createServer(referenceStore: KVNamespace | undefined) {
+function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<typeof cadAccess> = null) {
   async function withReference(
     calculated: Record<string, unknown>,
     reference: z.output<typeof codeReferenceSchema> | undefined
@@ -42,6 +43,26 @@ function createServer(referenceStore: KVNamespace | undefined) {
 
   const server = new McpServer({ name: "consultx-engineering", version: VERSION });
 
+  if (cad) {
+    const id = z.string().regex(/^[a-f0-9]{32}$/);
+    const page = z.number().int().min(1).max(500);
+    const coord = z.number().min(-10000000).max(10000000);
+    const point = z.tuple([coord,coord]);
+    const anchor = z.strictObject({ start:point,end:point,known_mm:z.number().min(0.01).max(10000000),
+      role:z.enum(["fit","check"]), evidence:z.string().min(1).max(160) });
+    const ops: Record<string, Record<string, z.ZodType>> = {
+      pdf_inventory:{page}, pdf_note:{page,note:z.string().min(1).max(500)},
+      pdf_to_dxf:{page,anchors:z.array(anchor).max(12).optional()},
+      dxf_inspect:{}, dxf_edit_line:{handle:z.string().regex(/^[a-fA-F0-9]{1,16}$/), endpoint:z.tuple([coord,coord,coord])}
+    };
+    for (const [op, fields] of Object.entries(ops)) {
+      server.registerTool("consultx_"+op, {
+        description: op+" on a registered project file. Creates a review artifact. Use confirmed coordinates only. Scale requires independent verification.",
+        inputSchema:z.strictObject({project_id:id,file_id:id,request_id:id,options:z.strictObject(fields)}),
+        annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
+      }, async (job) => result(await cad(op,job)));
+    }
+  }
   server.registerTool("calculate_water_storage", {
     description: "Calculate theoretical usable water volume from a supplied constant total flow and duration. Does not determine code-required flow, duration, or gross tank size.",
     inputSchema: z.strictObject({
@@ -75,7 +96,7 @@ function createServer(referenceStore: KVNamespace | undefined) {
 }
 
 function mcpHandler(request: Request, env: Env, ctx: ExecutionContext) {
-  const handler = createMcpHandler(() => createServer(env.VERIFIED_CODE_REFERENCES), {
+  const handler = createMcpHandler(() => createServer(env.VERIFIED_CODE_REFERENCES, stagingOAuthReady(env, new URL(request.url).origin) ? cadAccess(env,ctx) : null), {
     route: "/mcp",
     legacy: "stateless",
     responseMode: "auto"
