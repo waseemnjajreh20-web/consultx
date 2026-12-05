@@ -60,3 +60,11 @@ python independent/consultx-plugin/skills/consultx-engineering/scripts/private_c
 The private MCPB was re-run via Python stdio on the supplied demo PDF and DXF. Five positive calls and two rejections passed. PDF annotation and both generated DXFs reopened. Source DXF units were mm, the rebuilt drawing without anchors was correctly marked unscaled, and the requested LINE endpoint was verified by handle in the edited copy. Both original file hashes remained unchanged. The CAD staging branch expects a separate private R01 worker and an upstream authenticated principal. The MCPB provides its own stdio adapter and embedded engine, so it is reassessed here as a local component. Hosted CAD staging and calibration with independently verified anchors remain open.
 
 The updated Python skill suite ran 125 tests, with 123 passed and two optional integrations skipped. The separate symbolic-link packaging test is still constrained by Windows privileges.
+
+## Follow-up checkpoint: steady hydraulic networks
+
+The engineering CLI accepts a new `network` operation. It uses the same source, inlet pressure, node and pipe fields as `tree`, accepts connected rings and parallel pipes, and uses each input pipe orientation as the sign convention for reported flow. It uses the pinned optional WNTR integration and EPANET 2.2 with Hazen–Williams, a single fixed source head, fixed demands and a steady-state run. Working files are isolated in a temporary directory. The existing `tree`, `segment`, `sprinkler` and `demand` operations remain available.
+
+The result reports pressures in bar, signed flows in L/min, head differences in metres and a maximum mass-balance residual in L/min. It rejects disconnected input and failed or non-finite solutions and checks the residual against 0.05 L/min. Negative calculated pressure is flagged. The result is preliminary and carries `ENGINEER_REVIEW_REQUIRED` and `NOT_APPROVED`.
+
+The local acceptance tests exercise an asymmetric parallel loop against the analytical equal-head split, a branch against the independent existing tree calculation, zero-demand static head, negative pressure, and a disconnected case. Comparison tolerances are 0.05 L/min and 0.003 bar. This checkpoint supplies a local CLI run and test evidence. A cloud worker run, pump curves, pressure-dependent sprinkler discharge and code acceptance remain separate.

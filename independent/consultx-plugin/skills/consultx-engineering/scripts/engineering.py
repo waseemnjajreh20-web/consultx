@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 REVIEW = "ENGINEER_REVIEW_REQUIRED"
 BAR_PER_M = 0.0980665
@@ -83,7 +84,108 @@ def tree(source, inlet_pressure_bar, nodes, pipes):
                 pipes=edges,warnings=["Not a full sprinkler hydraulic solver: no loops, pump curves, pressure-dependent discharge or remote area selection."]+
                 (["One or more nodes have negative calculated pressure; demand infeasible under assumptions."] if min(pressure.values())<0 else []))
 
-OPERATIONS={"segment":segment,"sprinkler":sprinkler,"demand":demand,"tree":tree}
+def network(source, inlet_pressure_bar, nodes, pipes):
+    """Solve a connected steady fixed-demand network using optional WNTR/EPANET 2.2."""
+    if not isinstance(nodes, list) or not 2 <= len(nodes) <= 1000:
+        raise ValueError("Require 2–1000 nodes")
+    if not isinstance(pipes, list) or not len(nodes) - 1 <= len(pipes) <= 5000:
+        raise ValueError("Invalid pipe count")
+    source_pressure = number(inlet_pressure_bar, "inlet_pressure_bar", 0, 1000)
+    elevations = {}
+    demands = {}
+    for node in nodes:
+        name = node["id"]
+        if not isinstance(name, str) or not name.strip() or name in elevations:
+            raise ValueError("Invalid or duplicate node id")
+        elevations[name] = number(node["elevation_m"], "elevation_m", -1000, 1000)
+        demands[name] = number(node["demand_lpm"], "demand_lpm", 0, 1000000)
+    if not isinstance(source, str) or source not in elevations:
+        raise ValueError("Unknown source")
+
+    adjacency = {name: set() for name in elevations}
+    links = []
+    for pipe in pipes:
+        start, end = pipe["from"], pipe["to"]
+        if start not in adjacency or end not in adjacency or start == end:
+            raise ValueError("Invalid pipe endpoints")
+        length = number(pipe["length_m"], "length_m", 0.001, 100000)
+        length += number(pipe.get("equivalent_length_m", 0), "equivalent_length_m", 0, 100000)
+        diameter = number(pipe["inside_diameter_mm"], "inside_diameter_mm", 5, 3000) / 1000
+        roughness = number(pipe["hazen_williams_c"], "hazen_williams_c", 10, 200)
+        adjacency[start].add(end)
+        adjacency[end].add(start)
+        links.append((start, end, length, diameter, roughness))
+    connected = {source}
+    frontier = [source]
+    while frontier:
+        for name in adjacency[frontier.pop()] - connected:
+            connected.add(name)
+            frontier.append(name)
+    if len(connected) != len(elevations):
+        raise ValueError("Disconnected network")
+
+    try:
+        import wntr
+    except ImportError as err:
+        raise RuntimeError("Install the optional WNTR integration to solve networks") from err
+
+    model = wntr.network.WaterNetworkModel()
+    model.options.time.duration = 0
+    model.options.hydraulic.headloss = "H-W"
+    model.options.hydraulic.demand_model = "DDA"
+    model.options.hydraulic.inpfile_units = "LPS"
+    model.options.hydraulic.accuracy = 1e-6
+    labels = {name: f"n{index}" for index, name in enumerate(elevations)}
+    model.add_reservoir(labels[source], base_head=elevations[source] + source_pressure / BAR_PER_M)
+    for name in elevations:
+        if name != source:
+            model.add_junction(labels[name], base_demand=demands[name] / 60000,
+                               elevation=elevations[name])
+    for index, (start, end, length, diameter, roughness) in enumerate(links):
+        model.add_pipe(f"p{index}", labels[start], labels[end], length=length,
+                       diameter=diameter, roughness=roughness)
+
+    with TemporaryDirectory(prefix="consultx-epanet-") as temp:
+        results = wntr.sim.EpanetSimulator(model).run_sim(
+            file_prefix=str(Path(temp) / "network"), version=2.2, convergence_error=True
+        )
+    if results.error_code:
+        raise RuntimeError("EPANET did not return a converged solution")
+    head = {name: float(results.node["head"].loc[0, label]) for name, label in labels.items()}
+    pressures = {name: (head[name] - elevation) * BAR_PER_M
+                 for name, elevation in elevations.items()}
+    flows = [float(results.link["flowrate"].loc[0, f"p{index}"]) * 60000
+             for index in range(len(links))]
+    if not all(map(math.isfinite, [*flows, *pressures.values()])):
+        raise RuntimeError("EPANET returned non-finite results")
+
+    balance = dict.fromkeys(elevations, 0.0)
+    edges = []
+    for (start, end, _, diameter, _), flow in zip(links, flows, strict=True):
+        balance[start] -= flow
+        balance[end] += flow
+        edges.append(dict(from_id=start, to_id=end, flow_lpm=flow,
+                          signed_head_difference_m=head[start] - head[end],
+                          velocity_m_s=abs(flow) / (60000 * math.pi * diameter**2 / 4)))
+    source_flow = demands[source] - balance[source]
+    residuals = [abs(balance[name] - demands[name]) for name in elevations if name != source]
+    residual = max(*residuals, abs(source_flow - sum(demands.values())))
+    if residual > 0.05:
+        raise RuntimeError("Network mass balance exceeds 0.05 L/min")
+    warnings = ["Steady fixed demands and fixed source head; excludes pumps, transients, "
+                "pressure-dependent discharge and code compliance."]
+    if min(pressures.values()) < 0:
+        warnings.append("Negative calculated pressure; fixed demand is infeasible under these assumptions.")
+    return dict(review_status=REVIEW, approval="NOT_APPROVED",
+                method="EPANET 2.2, steady demand-driven Hazen-Williams",
+                wntr_version=wntr.__version__, source_flow_lpm=source_flow,
+                max_mass_residual_lpm=residual,
+                nodes=[dict(id=name, pressure_bar=pressures[name], demand_lpm=demands[name])
+                       for name in elevations],
+                pipes=edges, warnings=warnings)
+
+
+OPERATIONS={"segment":segment,"sprinkler":sprinkler,"demand":demand,"tree":tree,"network":network}
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("input",type=Path)

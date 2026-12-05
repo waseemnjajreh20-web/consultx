@@ -1,4 +1,5 @@
 import sys, unittest, math, tempfile, json
+from importlib.util import find_spec
 from pathlib import Path
 import xml.etree.ElementTree as ET
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
@@ -49,6 +50,61 @@ class EngineeringTests(unittest.TestCase):
     def test_tree_reject_duplicate(self):
         n,p=self.tree_fixture();n[2]["id"]="b"
         with self.assertRaises(ValueError):e.tree("a",5,n,p)
+@unittest.skipUnless(find_spec("wntr"), "optional WNTR unavailable")
+class NetworkTests(unittest.TestCase):
+    def setUp(self):
+        self.nodes = [
+            dict(id="supply", elevation_m=10, demand_lpm=25),
+            dict(id="outlet", elevation_m=15, demand_lpm=600),
+        ]
+        self.pipe = {"from": "supply", "to": "outlet", "length_m": 100,
+                     "inside_diameter_mm": 100, "hazen_williams_c": 120}
+
+    def test_parallel_paths_match_independent_equal_head_solution(self):
+        reversed_pipe = {**self.pipe, "from": "outlet", "to": "supply", "length_m": 200}
+        result = e.network("supply", 5, self.nodes, [self.pipe, reversed_pipe])
+        first = 600 / (1 + 2 ** (-1 / 1.852))
+        self.assertAlmostEqual(result["pipes"][0]["flow_lpm"], first, delta=0.05)
+        self.assertAlmostEqual(result["pipes"][1]["flow_lpm"], first - 600, delta=0.05)
+        self.assertAlmostEqual(result["source_flow_lpm"], 625, delta=0.05)
+        expected = e.segment(100, 100, first, 120, 5, 5)["outlet_pressure_bar"]
+        self.assertAlmostEqual(result["nodes"][1]["pressure_bar"], expected, delta=0.003)
+        self.assertEqual(result["approval"], "NOT_APPROVED")
+
+    def test_branch_flows_and_outlet_pressure_match_tree(self):
+        nodes, pipes = EngineeringTests().tree_fixture()
+        epanet = e.network("a", 5, nodes, pipes)
+        tree = e.tree("a", 5, nodes, pipes)
+        for actual, expected in zip(epanet["pipes"], tree["pipes"], strict=True):
+            self.assertAlmostEqual(actual["flow_lpm"], expected["flow_lpm"], delta=0.05)
+        for actual, expected in zip(epanet["nodes"], tree["nodes"], strict=True):
+            self.assertAlmostEqual(actual["pressure_bar"], expected["pressure_bar"], delta=0.003)
+
+    def test_three_junction_ring_preserves_flow_on_series_path(self):
+        nodes = self.nodes + [dict(id="mid", elevation_m=12, demand_lpm=0)]
+        pipes = [self.pipe, {**self.pipe, "to": "mid"}, {**self.pipe, "from": "mid"}]
+        result = e.network("supply", 5, nodes, pipes)
+        direct = 600 / (1 + 2 ** (-1 / 1.852))
+        for edge, expected in zip(result["pipes"], (direct, 600 - direct, 600 - direct), strict=True):
+            self.assertAlmostEqual(edge["flow_lpm"], expected, delta=0.05)
+
+    def test_negative_pressure_is_flagged(self):
+        result = e.network("supply", 0.1, self.nodes, [self.pipe])
+        self.assertLess(result["nodes"][1]["pressure_bar"], 0)
+        self.assertTrue(any("Negative calculated pressure" in warning for warning in result["warnings"]))
+
+    def test_zero_demand_returns_static_head(self):
+        nodes = [{**node, "demand_lpm": 0} for node in self.nodes]
+        result = e.network("supply", 5, nodes, [self.pipe])
+        self.assertAlmostEqual(result["pipes"][0]["flow_lpm"], 0, delta=0.05)
+        self.assertAlmostEqual(result["nodes"][1]["pressure_bar"], 5 - 5 * e.BAR_PER_M, delta=0.003)
+
+    def test_disconnected_network_is_rejected(self):
+        nodes = self.nodes + [dict(id="isolated", elevation_m=0, demand_lpm=100)]
+        with self.assertRaisesRegex(ValueError, "Disconnected"):
+            e.network("supply", 5, nodes, [self.pipe, self.pipe])
+
+
 class LayoutTests(unittest.TestCase):
     def fixture(self):
         return dict(width_m=20,depth_m=12,height_m=6,walls=[[[10,0],[10,4]]],pipes=[[[1,6,5.5],[19,6,5.5]]],sprinklers=[[5,6,5.5],[10,6,5.5]])
