@@ -1,0 +1,45 @@
+# ConsultX v2 development checkpoint
+
+## Baseline and provenance
+
+The development base is `ac2c70add02254b0f2b6d82c4f600e45f2ded059` (v1.3.0 Independent Edition). The v1.4.1 bundles are separate release artifacts. Their source build commit is unproven. No git tag matching v1.4.1 was listed by the remote.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Claude cloud connector 1.4.1 | `5ed3a05fc14ccbdc8c87f7c0f3d05d980aeb71d47c1e680b902572d077686d57` |
+| Public release 1.4.1 | `ab61b4ff1c78b6629e9466b3eb1cca04c9a7dfa648d352c21fe13860d02c084c` |
+| Private release 1.4.1 | `c80b1d169f6383410c0e17937a1746ef812a387fc1289239dce6b9b753b7cb2e` |
+| CAD/PDF private preview MCPB | `4540c3ea610907baee7f99c43194fb346a0fc084b88a736bdfb373b6913ea722` |
+| V55 QA evidence | `9bd67651ba83ead834949a7dc714c811e7b6d2872c51959383eae850d181427e` |
+| v1.3.0 public rebuild (two identical clean-source builds on Windows) | `8c6b3831f3a16aee9e7fc90223f29a97efcf9b292e7d0018cbd89abd2e1429bc` |
+
+The 1.4.1 Claude connector configures the public HTTP MCP endpoint. The live connected ConsultX Engineering tools returned 750 L/min for 5 mm/min × 150 m², 45 m³ for 750 L/min × 60 min, and 1.6686609402632937 m of straight-pipe head loss for 750 L/min, 50 m, 100 mm internal diameter and C=120. Independent formula evaluation agreed. The connector invocation does not establish Claude or ChatGPT Web acceptance.
+
+The CAD/PDF preview requires Windows, Python 3.13 and a private workbench. The V55 QA record reports five local tool calls and two negative checks, with external Claude bridge unverified. The offline transfer ZIP and its nested runtime ZIP do not match the V55 source digest listed in the evidence. Preserve the fixtures and locate the exact recorded source before treating the run as reproducible.
+
+Two tracked environment files exist at the base. A limited history check of those paths for common credential signatures returned no matches. A full secret scan is outstanding. No credential values were displayed. The production endpoint, remote branch and submitted artifacts were left untouched.
+
+## Private consultation prototype
+
+Run from the repository root. Keep the project, reviewed excerpts, corpus, source PDFs and report in an authorized private workspace.
+
+```powershell
+python independent/consultx-plugin/skills/consultx-engineering/scripts/consultation.py --project PROJECT.json --reviewed-excerpts REVIEWED.json --corpus CORPUS_DIR --originals PDF_DIR
+```
+
+The project JSON requires `question`, `code` (201, 401, 501 or 801 as a string), and the exact governing `edition`. It can include `occupancy`, `description` and `authority`. The reviewed excerpts JSON is an array managed by the source reviewer. Each entry requires:
+
+- `source` with `code`, `edition`, `document_type` (CC or CR), `file` as indexed, `sha256` of the PDF and `rights` set to `PRIVATE_USE_ALLOWED`.
+- `section`, `pdf_page` (1-based), `printed_page` (nullable), `reviewed_by`, exact `quote` and `translation_ar`.
+- Arrays `search_terms`, `conditions`, `exceptions`, and `referrals`. Include Arabic and English search terms for the reviewed provision. Empty conditions or exceptions are reviewer assertions.
+
+Reviewers must compare the clause and its context to the original page and confirm the quote is normative before adding it. The CLI treats this register as trusted reviewer input. It verifies original file and indexed page identity and exact quotation, but does not visually verify the PDF or authenticate the reviewer. Use the existing knowledge and referral scripts to identify candidates for review. The report preserves evidence IDs, leaves applicability and referrals pending and does not determine engineering compliance.
+
+## Checks and gates
+
+- Run `python independent/build_release.py --output <scratch>/baseline.zip` from a clean archive of the base and compare the resulting hash across builds.
+- Run `python -m unittest discover -s independent/consultx-plugin/skills/consultx-engineering/tests`. At this checkpoint 119 passed and 2 optional integrations skipped (Tesseract and IfcOpenShell). The baseline had two SQLite cleanup errors on Windows, fixed by explicitly closing both connections.
+- Run `python -m unittest discover -s independent/tests`. Baseline packaging tests had eight passes and one environment error because the Windows process lacks symbolic-link privileges. The test remains in place.
+- Prototype passes synthetic positive and negative cases. Production knowledge acceptance is blocked pending authorized original SBC PDFs, clause review, confirmed usage rights and the expert-reviewed acceptance set. The private bundle contains indexed SBC records for all four families, which do not substitute for original PDFs.
+- Private ChatGPT Web access and public/private user isolation remain unverified. Stage on a separate service with two synthetic identities before adding restricted content. The report does not include validated project classification, hydraulic or simulation results.
+- Local rollback uses `git revert` on the development commit. The baseline bundle can be rebuilt from the base commit. The private consultation script and synthetic test are outside the public release whitelist.

@@ -1,6 +1,7 @@
 """Deterministic multilingual retrieval over authorized page evidence.
 Results are candidates, not verified engineering conclusions.
 """
+from contextlib import closing
 import argparse, collections, hashlib, json, math, re, sqlite3, unicodedata
 from pathlib import Path
 DEFAULT=Path(__file__).resolve().parents[1]/"references"/"corpus"
@@ -319,7 +320,7 @@ def build_search_index(corpus=DEFAULT,index_path=None,edition=None):
     index_path=Path(index_path) if index_path else corpus/FTS_NAME
     if not index_path.resolve().is_relative_to(corpus.resolve()):
         raise ValueError("Private search index must remain inside its corpus directory")
-    with sqlite3.connect(index_path) as db:
+    with closing(sqlite3.connect(index_path)) as db, db:
         db.execute("DROP TABLE IF EXISTS pages")
         db.execute("CREATE VIRTUAL TABLE pages USING fts5(code UNINDEXED, edition UNINDEXED, pdf_page UNINDEXED, metadata UNINDEXED, text, tokenize='unicode61')")
         for row in rows:
@@ -347,7 +348,7 @@ def fts_search(query,code=None,limit=5,corpus=DEFAULT,edition=None):
     allowed_codes=[code] if code else sorted(explicit) if explicit else list(CODES)
     # FTS operators, source families, edition and limit are all bound data.
     parameters=[expression,selected_edition(code,edition),*(allowed_codes+[""]*(len(CODES)-len(allowed_codes))),limit]
-    with sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True) as db:
+    with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
         hits=db.execute("SELECT metadata,bm25(pages) FROM pages WHERE pages MATCH ? AND edition = ? AND code IN (?,?,?,?,?) ORDER BY bm25(pages) LIMIT ?",parameters).fetchall()
     results=[]
     for metadata,score in hits:
