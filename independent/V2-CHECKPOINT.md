@@ -43,3 +43,20 @@ Reviewers must compare the clause and its context to the original page and confi
 - Prototype passes synthetic positive and negative cases. Production knowledge acceptance is blocked pending authorized original SBC PDFs, clause review, confirmed usage rights and the expert-reviewed acceptance set. The private bundle contains indexed SBC records for all four families, which do not substitute for original PDFs.
 - Private ChatGPT Web access and public/private user isolation remain unverified. Stage on a separate service with two synthetic identities before adding restricted content. The report does not include validated project classification, hydraulic or simulation results.
 - Local rollback uses `git revert` on the development commit. The baseline bundle can be rebuilt from the base commit. The private consultation script and synthetic test are outside the public release whitelist.
+
+## Follow-up checkpoint: private access and CAD recheck
+
+The loopback harness demonstrates the private consultation interface over real local HTTP with synthetic identities. It binds to `127.0.0.1` only. The hosted service and ChatGPT Web integration remain separate acceptance gates.
+
+```powershell
+python independent/consultx-plugin/skills/consultx-engineering/scripts/private_consultation_http.py --grants GRANTS.json --projects PROJECTS.json --reviewed-excerpts REVIEWED.json --corpus CORPUS_DIR --originals PDF_DIR
+```
+
+- `PROJECTS.json` maps a project ID to server-owned project settings. Use the same project fields as the CLI, omitting the request question. `GRANTS.json` maps SHA-256 digests of independently generated 32-byte URL-safe tokens to lists of allowed project IDs. Keep both files outside Git and use synthetic projects for this harness.
+- Send `POST /consult` with an Authorization bearer header and JSON containing only `project_id` and `question`. Project edition comes from the server. Responses use `Cache-Control: no-store`. The handler does not log request content or tokens. Use `401` for invalid credentials, `404` for inaccessible or unknown projects, `400` for invalid fields, and `413` for oversize requests.
+- Four integration tests use real local HTTP with two identities. They cover retrieval, anonymous and invalid access, cross-project denial, attempts to override edition or supply identity, and an oversized request. The test harness shares the reviewed reference library across projects. Project metadata is scoped by the grant.
+- Before remote deployment, connect using the existing staging OAuth design and a separate protected storage backend. Hosted identity, revocation, audit and retention, and live ChatGPT Web authorization remain unverified. The local bearer harness is for testing only.
+
+The private MCPB was re-run via Python stdio on the supplied demo PDF and DXF. Five positive calls and two rejections passed. PDF annotation and both generated DXFs reopened. Source DXF units were mm, the rebuilt drawing without anchors was correctly marked unscaled, and the requested LINE endpoint was verified by handle in the edited copy. Both original file hashes remained unchanged. The CAD staging branch expects a separate private R01 worker and an upstream authenticated principal. The MCPB provides its own stdio adapter and embedded engine, so it is reassessed here as a local component. Hosted CAD staging and calibration with independently verified anchors remain open.
+
+The updated Python skill suite ran 125 tests, with 123 passed and two optional integrations skipped. The separate symbolic-link packaging test is still constrained by Windows privileges.
