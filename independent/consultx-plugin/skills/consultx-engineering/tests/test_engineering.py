@@ -104,6 +104,37 @@ class NetworkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Disconnected"):
             e.network("supply", 5, nodes, [self.pipe, self.pipe])
 
+    def test_partial_delivery_matches_pressure_curve_and_head_loss(self):
+        self.nodes[0]["demand_lpm"] = 0
+        thresholds = dict(minimum_pressure_bar=0.2, full_demand_pressure_bar=1.2)
+        # Half the requested flow needs one quarter of the pressure interval.
+        expected_outlet = 0.45
+        loss = e.segment(100, 100, 300, 120, 5, 5)
+        inlet = expected_outlet + loss["friction_loss_bar"] + loss["elevation_loss_bar"]
+        result = e.network("supply", inlet, self.nodes, [self.pipe], pressure_demand=thresholds)
+        outlet = result["nodes"][1]
+        self.assertAlmostEqual(outlet["pressure_bar"], expected_outlet, delta=0.003)
+        self.assertAlmostEqual(outlet["delivered_lpm"], 300, delta=0.3)
+        self.assertAlmostEqual(outlet["shortfall_lpm"], 300, delta=0.3)
+        self.assertAlmostEqual(result["source_flow_lpm"], outlet["delivered_lpm"], delta=0.05)
+        self.assertTrue(any("falls short" in warning for warning in result["warnings"]))
+
+    def test_full_and_zero_delivery(self):
+        self.nodes[0]["demand_lpm"] = 0
+        thresholds = dict(minimum_pressure_bar=0.2, full_demand_pressure_bar=1.2)
+        for inlet, expected in [(5, 600), (0.6, 0)]:
+            with self.subTest(inlet=inlet):
+                result = e.network("supply", inlet, self.nodes, [self.pipe], pressure_demand=thresholds)
+                self.assertAlmostEqual(result["nodes"][1]["delivered_lpm"], expected, delta=0.05)
+
+    def test_invalid_thresholds_and_source_demand_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Full demand pressure"):
+            e.network("supply", 5, self.nodes, [self.pipe],
+                      pressure_demand=dict(minimum_pressure_bar=0.3, full_demand_pressure_bar=0.2))
+        with self.assertRaisesRegex(ValueError, "zero demand"):
+            e.network("supply", 5, self.nodes, [self.pipe],
+                      pressure_demand=dict(minimum_pressure_bar=0.2, full_demand_pressure_bar=1.2))
+
 
 class LayoutTests(unittest.TestCase):
     def fixture(self):

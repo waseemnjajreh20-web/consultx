@@ -84,8 +84,8 @@ def tree(source, inlet_pressure_bar, nodes, pipes):
                 pipes=edges,warnings=["Not a full sprinkler hydraulic solver: no loops, pump curves, pressure-dependent discharge or remote area selection."]+
                 (["One or more nodes have negative calculated pressure; demand infeasible under assumptions."] if min(pressure.values())<0 else []))
 
-def network(source, inlet_pressure_bar, nodes, pipes):
-    """Solve a connected steady fixed-demand network using optional WNTR/EPANET 2.2."""
+def network(source, inlet_pressure_bar, nodes, pipes, pressure_demand=None):
+    """Solve a steady network using optional WNTR/EPANET 2.2."""
     if not isinstance(nodes, list) or not 2 <= len(nodes) <= 1000:
         raise ValueError("Require 2–1000 nodes")
     if not isinstance(pipes, list) or not len(nodes) - 1 <= len(pipes) <= 5000:
@@ -101,6 +101,17 @@ def network(source, inlet_pressure_bar, nodes, pipes):
         demands[name] = number(node["demand_lpm"], "demand_lpm", 0, 1000000)
     if not isinstance(source, str) or source not in elevations:
         raise ValueError("Unknown source")
+    if pressure_demand is not None:
+        if not isinstance(pressure_demand, dict) or pressure_demand.keys() != {
+            "minimum_pressure_bar", "full_demand_pressure_bar"
+        }:
+            raise ValueError("Specify minimum_pressure_bar and full_demand_pressure_bar")
+        minimum = number(pressure_demand["minimum_pressure_bar"], "minimum_pressure_bar", 0, 1000)
+        full = number(pressure_demand["full_demand_pressure_bar"], "full_demand_pressure_bar", 0, 1000)
+        if full - minimum < 0.1 * BAR_PER_M:
+            raise ValueError("Full demand pressure must exceed minimum by at least 0.1 m of head")
+        if demands[source]:
+            raise ValueError("Pressure-dependent demand requires zero demand at the supply node")
 
     adjacency = {name: set() for name in elevations}
     links = []
@@ -133,6 +144,11 @@ def network(source, inlet_pressure_bar, nodes, pipes):
     model.options.time.duration = 0
     model.options.hydraulic.headloss = "H-W"
     model.options.hydraulic.demand_model = "DDA"
+    if pressure_demand is not None:
+        model.options.hydraulic.demand_model = "PDA"
+        model.options.hydraulic.minimum_pressure = minimum / BAR_PER_M
+        model.options.hydraulic.required_pressure = full / BAR_PER_M
+        model.options.hydraulic.pressure_exponent = 0.5
     model.options.hydraulic.inpfile_units = "LPS"
     model.options.hydraulic.accuracy = 1e-6
     labels = {name: f"n{index}" for index, name in enumerate(elevations)}
@@ -156,8 +172,15 @@ def network(source, inlet_pressure_bar, nodes, pipes):
                  for name, elevation in elevations.items()}
     flows = [float(results.link["flowrate"].loc[0, f"p{index}"]) * 60000
              for index in range(len(links))]
-    if not all(map(math.isfinite, [*flows, *pressures.values()])):
+    delivered = dict(demands)
+    if pressure_demand is not None:
+        for name in elevations:
+            if name != source:
+                delivered[name] = float(results.node["demand"].loc[0, labels[name]]) * 60000
+    if not all(map(math.isfinite, [*flows, *pressures.values(), *delivered.values()])):
         raise RuntimeError("EPANET returned non-finite results")
+    if any(delivered[name] < -0.05 or delivered[name] > demands[name] + 0.05 for name in elevations):
+        raise RuntimeError("EPANET returned a demand outside the requested range")
 
     balance = dict.fromkeys(elevations, 0.0)
     edges = []
@@ -167,21 +190,31 @@ def network(source, inlet_pressure_bar, nodes, pipes):
         edges.append(dict(from_id=start, to_id=end, flow_lpm=flow,
                           signed_head_difference_m=head[start] - head[end],
                           velocity_m_s=abs(flow) / (60000 * math.pi * diameter**2 / 4)))
-    source_flow = demands[source] - balance[source]
-    residuals = [abs(balance[name] - demands[name]) for name in elevations if name != source]
-    residual = max(*residuals, abs(source_flow - sum(demands.values())))
+    source_flow = delivered[source] - balance[source]
+    residuals = [abs(balance[name] - delivered[name]) for name in elevations if name != source]
+    residual = max(*residuals, abs(source_flow - sum(delivered.values())))
     if residual > 0.05:
         raise RuntimeError("Network mass balance exceeds 0.05 L/min")
-    warnings = ["Steady fixed demands and fixed source head; excludes pumps, transients, "
-                "pressure-dependent discharge and code compliance."]
-    if min(pressures.values()) < 0:
+    warnings = ["Steady fixed source head; excludes pumps, transients and code compliance."]
+    if pressure_demand is not None:
+        warnings.append("Pressure-dependent junction demand uses a bounded square-root curve; "
+                        "it does not represent sprinkler K-factor discharge.")
+    elif min(pressures.values()) < 0:
         warnings.append("Negative calculated pressure; fixed demand is infeasible under these assumptions.")
+    node_results = [dict(id=name, pressure_bar=pressures[name], demand_lpm=demands[name])
+                    for name in elevations]
+    mode = "demand-driven" if pressure_demand is None else "pressure-dependent"
+    if pressure_demand is not None:
+        for node in node_results:
+            name = node["id"]
+            node["delivered_lpm"] = delivered[name]
+            node["shortfall_lpm"] = max(0.0, demands[name] - delivered[name])
+        if any(node["shortfall_lpm"] > 0.05 for node in node_results):
+            warnings.append("Delivered flow falls short of the requested demand at one or more nodes.")
     return dict(review_status=REVIEW, approval="NOT_APPROVED",
-                method="EPANET 2.2, steady demand-driven Hazen-Williams",
+                method=f"EPANET 2.2, steady {mode} Hazen-Williams",
                 wntr_version=wntr.__version__, source_flow_lpm=source_flow,
-                max_mass_residual_lpm=residual,
-                nodes=[dict(id=name, pressure_bar=pressures[name], demand_lpm=demands[name])
-                       for name in elevations],
+                max_mass_residual_lpm=residual, nodes=node_results,
                 pipes=edges, warnings=warnings)
 
 
