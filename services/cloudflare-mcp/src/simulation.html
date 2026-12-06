@@ -22,7 +22,7 @@ canvas{display:block;touch-action:none} #empty{position:absolute;inset:0;display
 <p>عرض هندسي أولي للمخطط ونتائج الحساب. حركة المياه توضيحية وتُتبع اتجاه المقاطع المدخلة.</p>
 <label>ملف النموذج <input id="file" type="file" accept=".json,application/json"></label>
 <details><summary>صيغة النموذج</summary>
-<p>الوحدات متر. ترتيب الإحداثيات <bdi>X, Y (الارتفاع), Z</bdi>. الحقول <code>unit:"m"</code> و<code>source</code> و<code>segments</code> و<code>pumps</code>. لكل مقطع <code>kind:"wall"|"pipe", from:[x,y,z], to:[x,y,z]</code>؛ ولكل مضخة <code>name, position:[x,y,z]</code> مع <code>flow_lpm</code> و<code>head_m</code> اختياريًا. استخدم إحداثيات من المصدر بعد التحقق من وحداته.</p>
+<p>الوحدات متر. ترتيب الإحداثيات <bdi>X, Y (الارتفاع), Z</bdi>. الحقول <code>unit:"m"</code> و<code>source</code> و<code>segments</code> و<code>pumps</code>. لكل مقطع <code>kind:"wall"|"pipe"|"cad", from:[x,y,z], to:[x,y,z]</code>؛ ولكل مضخة <code>name, position:[x,y,z]</code> مع <code>flow_lpm</code> و<code>head_m</code> اختياريًا. استخدم إحداثيات من المصدر بعد التحقق من وحداته.</p>
 </details>
 <div id="feedback" role="status"></div>
 </header>
@@ -34,7 +34,7 @@ canvas{display:block;touch-action:none} #empty{position:absolute;inset:0;display
 <button id="motion" aria-pressed="false">تشغيل الحركة</button>
 </nav>
 <div id="view"><div id="empty">افتح ملف النموذج لعرض المخطط والمضخات.</div></div>
-<p><small>أزرق: الأنابيب · رمادي: حدود المخطط · برتقالي: المضخات</small></p>
+<p><small>أزرق: الأنابيب · رمادي: حدود المخطط · بنفسجي: خطوط CAD غير المصنفة · برتقالي: المضخات</small></p>
 </section>
 <aside>
 <h2>نتيجة الحساب</h2><p id="handoff" hidden><button id="browser">فتح النتيجة في المتصفح</button></p><p id="browserFallback" hidden><input id="browserLink" type="url" readonly aria-label="رابط النتيجة للنسخ"></p><div id="results"><p>تظهر النتائج عند استدعاء إحدى أدوات ConsultX.</p></div>
@@ -101,7 +101,7 @@ function validate(model) {
     !Array.isArray(model.pumps) || model.pumps.length > 200 ||
     !(model.segments.length || model.pumps.length)) throw Error('صيغة النموذج أو وحداته غير صالحة.');
   for (const segment of model.segments) {
-    if (!segment || !['wall','pipe'].includes(segment.kind) ||
+    if (!segment || !['wall','pipe','cad'].includes(segment.kind) ||
       !point(segment.from) || !point(segment.to) ||
       segment.from.every((coordinate, i) => coordinate === segment.to[i])) {
       throw Error('يوجد مقطع بإحداثيات أو نوع غير صالح.');
@@ -177,7 +177,7 @@ id('file').addEventListener('change', async (event) => {
     }
     if (!model.pumps.length) line(target, 'p', 'لا توجد مضخات في الملف.');
     if (data.result) renderResult(data.result);
-    id('feedback').textContent = 'المصدر المُدخل: ' + model.source;
+    id('feedback').textContent = 'المصدر المُدخل: ' + model.source + (model.segments.some(s => s.kind === 'cad') ? ' — خطوط مستخرجة غير مصنفة؛ المقياس مرشح ويحتاج مراجعة هندسية.' : '');
   } catch (error) {
     id('feedback').textContent = error.message || 'تعذر عرض النموذج.';
   } finally {
@@ -281,9 +281,9 @@ async function createView() {
     camera.updateProjectionMatrix();
     for (const segment of model.segments) {
       const from = vector(segment.from), to = vector(segment.to);
-      if (segment.kind === 'wall') {
+      if (segment.kind === 'wall' || segment.kind === 'cad') {
         group.add(new T.Line(new T.BufferGeometry().setFromPoints([from,to]),
-          new T.LineBasicMaterial({color:'#8293a7'})));
+          new T.LineBasicMaterial({color:segment.kind === 'cad' ? '#b7a5e5' : '#8293a7'})));
         continue;
       }
       const pipe = new T.Mesh(new T.CylinderGeometry(scale/320, scale/320, from.distanceTo(to), 8),
