@@ -71,6 +71,18 @@ function createServer(referenceStore: KVNamespace | undefined, origin: string, c
       ...(viewerExport ? {pdf_to_viewer:{page,anchors:z.array(anchor).min(3).max(12)}} : {}),
       dxf_inspect:{}, dxf_edit_line:{handle:z.string().regex(/^[a-fA-F0-9]{1,16}$/), endpoint:z.tuple([coord,coord,coord])}
     };
+    if (viewerExport) {
+      server.registerTool("consultx_get_viewer_model", {
+        _meta: viewerToolMetadata,
+        description:"Retrieve an existing authorized candidate CAD viewer artifact. No design approval or classification.",
+        inputSchema:z.strictObject({project_id:id,artifact_id:id}),
+        annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}
+      }, async (job) => {
+        const value=await cad("viewer_model",job);
+        if(value.error) return result(value);
+        return {content:[{type:"text",text:"Authorized candidate CAD geometry; engineering review required."}],structuredContent:value};
+      });
+    }
     for (const [op, fields] of Object.entries(ops)) {
       server.registerTool("consultx_"+op, {
         description: op === "pdf_to_viewer" ? "Export unclassified CAD LINE geometry from a registered vector PDF to metric viewer JSON. Requires at least two fit anchors and an independent check. Calibration remains a candidate; no design approval." : op+" on a registered project file. Creates a review artifact. Use confirmed coordinates only. Scale requires independent verification.",
