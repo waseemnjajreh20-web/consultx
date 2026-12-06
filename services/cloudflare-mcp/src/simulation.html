@@ -119,11 +119,32 @@ function validate(model) {
   return model;
 }
 
+let view, viewPromise, modelRevision=0;
+async function displayModel(data) {
+  const revision=++modelRevision;
+  const model=validate(data);
+  viewPromise ??= createView().catch(error=>{ viewPromise=undefined; throw error; });
+  const ready=await viewPromise;
+  if(revision!==modelRevision) return;
+  view=ready; view.render(model);
+  id('pumps').replaceChildren();
+  for(const pump of model.pumps) {
+    line(id('pumps'),'strong',pump.name);
+    const measurements=[];
+    if(pump.flow_lpm!==undefined) measurements.push('التدفق '+display(pump.flow_lpm,'لتر/دقيقة'));
+    if(pump.head_m!==undefined) measurements.push('الارتفاع '+display(pump.head_m,'م'));
+    line(id('pumps'),'p',measurements.join(' · ')||'لا توجد قيم تشغيل في الملف.');
+  }
+  if(!model.pumps.length) line(id('pumps'),'p','لا توجد مضخات في الملف.');
+  if(data.result) renderResult(data.result);
+  id('feedback').textContent='المصدر: '+model.source+(model.segments.some(s=>s.kind==='cad')?' — خطوط مستخرجة غير مصنفة؛ مراجعة هندسية مطلوبة.':'');
+}
 function receiveResult(result) {
   const configured = result?.visualization_url;
   browserUrl = typeof configured === 'string' &&
     /^https:\/\/[a-z0-9.-]+\/simulation$/.test(configured) ? configured : undefined;
   renderResult(result);
+  if(result?.viewer_model) displayModel(result.viewer_model).catch(error=>{id('feedback').textContent=error.message||'تعذر عرض النموذج.';});
 }
 
 if (window.parent === window && location.hash.startsWith('#result=') && location.hash.length < 2048) {
@@ -154,7 +175,6 @@ if (window.parent !== window) {
   new ResizeObserver(resize).observe(document.body);
 }
 
-let view;
 id('file').addEventListener('change', async (event) => {
   const input = event.currentTarget;
   const file = input.files[0];
@@ -165,21 +185,7 @@ id('file').addEventListener('change', async (event) => {
     let data;
     try { data = JSON.parse(await file.text()); }
     catch { throw Error('تعذر قراءة JSON.'); }
-    const model = validate(data);
-    view ??= await createView();
-    view.render(model);
-    const target = id('pumps');
-    target.replaceChildren();
-    for (const pump of model.pumps) {
-      line(target, 'strong', pump.name);
-      const measurements = [];
-      if (pump.flow_lpm !== undefined) measurements.push('التدفق ' + display(pump.flow_lpm, 'لتر/دقيقة'));
-      if (pump.head_m !== undefined) measurements.push('الارتفاع ' + display(pump.head_m, 'م'));
-      line(target, 'p', measurements.join(' · ') || 'لا توجد قيم تشغيل في الملف.');
-    }
-    if (!model.pumps.length) line(target, 'p', 'لا توجد مضخات في الملف.');
-    if (data.result) renderResult(data.result);
-    id('feedback').textContent = 'المصدر المُدخل: ' + model.source + (model.segments.some(s => s.kind === 'cad') ? ' — خطوط مستخرجة غير مصنفة؛ المقياس مرشح ويحتاج مراجعة هندسية.' : '');
+    await displayModel(data);
   } catch (error) {
     id('feedback').textContent = error.message || 'تعذر عرض النموذج.';
   } finally {
