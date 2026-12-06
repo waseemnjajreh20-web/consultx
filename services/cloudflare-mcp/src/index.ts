@@ -14,7 +14,7 @@ import { releaseBlock } from "./release-gate.mjs";
 
 import { createStagingOAuth, stagingOAuthReady, type OAuthBindings } from "./staging-oauth";
 
-type Env = OAuthBindings & { RELEASE_CHANNEL: string; VERIFIED_CODE_REFERENCES?: KVNamespace };
+type Env = OAuthBindings & { RELEASE_CHANNEL: string; VERIFIED_CODE_REFERENCES?: KVNamespace; CAD_VIEWER_EXPORT_ENABLED?: string };
 
 const VERSION = "1.0.0-staging.1";
 const VIEWER_URI = "ui://consultx/simulation-v1.html";
@@ -31,7 +31,7 @@ function result(value: Record<string, unknown>) {
   };
 }
 
-function createServer(referenceStore: KVNamespace | undefined, origin: string, cad: ReturnType<typeof cadAccess> = null) {
+function createServer(referenceStore: KVNamespace | undefined, origin: string, cad: ReturnType<typeof cadAccess> = null, viewerExport = false) {
   async function withReference(
     calculated: Record<string, unknown>,
     reference: z.output<typeof codeReferenceSchema> | undefined
@@ -68,11 +68,12 @@ function createServer(referenceStore: KVNamespace | undefined, origin: string, c
     const ops: Record<string, Record<string, z.ZodType>> = {
       pdf_inventory:{page}, pdf_note:{page,note:z.string().min(1).max(500)},
       pdf_to_dxf:{page,anchors:z.array(anchor).max(12).optional()},
+      ...(viewerExport ? {pdf_to_viewer:{page,anchors:z.array(anchor).min(3).max(12)}} : {}),
       dxf_inspect:{}, dxf_edit_line:{handle:z.string().regex(/^[a-fA-F0-9]{1,16}$/), endpoint:z.tuple([coord,coord,coord])}
     };
     for (const [op, fields] of Object.entries(ops)) {
       server.registerTool("consultx_"+op, {
-        description: op+" on a registered project file. Creates a review artifact. Use confirmed coordinates only. Scale requires independent verification.",
+        description: op === "pdf_to_viewer" ? "Export unclassified CAD LINE geometry from a registered vector PDF to metric viewer JSON. Requires at least two fit anchors and an independent check. Calibration remains a candidate; no design approval." : op+" on a registered project file. Creates a review artifact. Use confirmed coordinates only. Scale requires independent verification.",
         inputSchema:z.strictObject({project_id:id,file_id:id,request_id:id,options:z.strictObject(fields)}),
         annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
       }, async (job) => result(await cad(op,job)));
@@ -114,7 +115,7 @@ function createServer(referenceStore: KVNamespace | undefined, origin: string, c
 }
 
 function mcpHandler(request: Request, env: Env, ctx: ExecutionContext) {
-  const handler = createMcpHandler(() => createServer(env.VERIFIED_CODE_REFERENCES, new URL(request.url).origin, stagingOAuthReady(env, new URL(request.url).origin) ? cadAccess(env, ctx) : null), {
+  const handler = createMcpHandler(() => createServer(env.VERIFIED_CODE_REFERENCES, new URL(request.url).origin, stagingOAuthReady(env, new URL(request.url).origin) ? cadAccess(env, ctx) : null, env.CAD_VIEWER_EXPORT_ENABLED === "true"), {
     route: "/mcp",
     legacy: "stateless",
     responseMode: "auto"
