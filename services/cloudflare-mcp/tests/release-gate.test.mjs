@@ -155,6 +155,15 @@ test("QA-001 and QA-003 enforce validation and velocity on direct Worker MCP req
 
   try {
     const { result: { tools } } = await request("tools/list");
+    assert.deepEqual(tools.map(({name}) => name).sort(), [
+      "calculate_density_area_flow", "calculate_pipe_friction", "calculate_water_storage"
+    ]);
+    // The combined worker must not expose drawing dispatch in local/unauthenticated mode.
+    const deniedDrawing = await call("consultx_pdf_inventory", {
+      project_id:"a".repeat(32), file_id:"b".repeat(32), request_id:"c".repeat(32), options:{page:1}
+    });
+    assert.ok(deniedDrawing.error || deniedDrawing.result?.isError === true);
+    assert.equal(deniedDrawing.result?.structuredContent?.artifact_id, undefined);
     assert.match(tools.find(({ name }) => name === "calculate_pipe_friction").description, /above 10 m\/s/);
     const uri = "ui://consultx/simulation-v1.html";
     const resource = await request("resources/read", { uri });
