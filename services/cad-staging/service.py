@@ -31,7 +31,7 @@ def create_app(path, token, run):
             try:
                 if not hmac.compare_digest(env.get('HTTP_AUTHORIZATION','').encode(),('Bearer '+token).encode()):
                     raise PermissionError()
-                if env['REQUEST_METHOD']!='POST' or action not in ('/files','/jobs','/metadata','/download'):
+                if env['REQUEST_METHOD']!='POST' or action not in ('/files','/jobs','/metadata','/download','/viewer'):
                     raise ValueError()
                 size=int(env['CONTENT_LENGTH'])
                 if not 0<size<=(32*1024**2 if action=='/files' else 65536):
@@ -74,6 +74,23 @@ def create_app(path, token, run):
                                    (user,project,target)).fetchone()
                     if not row:raise PermissionError()
                     body=row[0]
+                    if action=='/viewer':
+                        if set(q)!={'principal','project_id','artifact_id'}:raise ValueError()
+                        meta=json.loads(row[0]);data=row[1]
+                        if (meta.get('extension')!='.json' or meta.get('scale')!='CALIBRATED_CANDIDATE'
+                            or meta.get('approval')!='NOT_APPROVED' or not isinstance(data,bytes)
+                            or not 0<len(data)<=1024*1024
+                            or hashlib.sha256(data).hexdigest()!=meta.get('output_sha256')):
+                            raise ValueError()
+                        model=json.loads(data)
+                        provenance=model.get('provenance',{})
+                        if (provenance.get('approval')!='NOT_APPROVED' or provenance.get('systems_design_allowed') is not False
+                            or provenance.get('scale_status')!='CALIBRATED_CANDIDATE'
+                            or provenance.get('source_sha256')!=meta.get('source_sha256')
+                            or provenance.get('dxf_sha256')!=meta.get('dxf_sha256')):
+                            raise ValueError()
+                        body=encode(dict(principal=user,project_id=project,artifact_id=target,model=model))
+                        if len(body)>1024*1024:raise ValueError()
                     if action=='/download' and row[1] is not None:
                         mime='application/octet-stream'
                         body=row[1]
@@ -83,7 +100,7 @@ def create_app(path, token, run):
                 status='403 Forbidden' if isinstance(exc,PermissionError) else '400 Bad Request'
                 body=b'{"error":"unavailable"}'
             db.execute("INSERT INTO audit VALUES(datetime('now'),?,?,?,?,?)",
-                       (user,project,action if action in ('/files','/jobs','/metadata','/download') else '?',target,status))
+                       (user,project,action if action in ('/files','/jobs','/metadata','/download','/viewer') else '?',target,status))
         start(status,[('Content-Type',mime),('Cache-Control','no-store')])
         return [body]
     return app

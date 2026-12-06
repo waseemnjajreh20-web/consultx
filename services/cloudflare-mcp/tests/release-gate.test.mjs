@@ -38,6 +38,7 @@ for (const [env, expectedError] of [
       const data = await health.json();
       assert.equal(data.release_channel, env);
       assert.deepEqual(data.tools, []);
+      assert.equal((await worker.fetch("/simulation")).status, 404);
       const ready = await worker.fetch("/ready");
       assert.equal(ready.status, 503);
       assert.equal((await ready.json()).ready, false);
@@ -74,6 +75,10 @@ test("configured staging advertises OAuth and protects MCP before consent", asyn
       assert.equal(response.status, 401);
       assert.match(response.headers.get("www-authenticate"), /resource_metadata=/);
     }
+    const viewer = await check("/simulation");
+    assert.equal(viewer.status, 200);
+    assert.match(viewer.headers.get("content-type"), /text\/html/);
+    assert.match(viewer.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const resource = await check("/.well-known/oauth-protected-resource/mcp");
     assert.equal(resource.status, 200);
     assert.equal((await resource.json()).resource, origin + "/mcp");
@@ -150,8 +155,24 @@ test("QA-001 and QA-003 enforce validation and velocity on direct Worker MCP req
 
   try {
     const { result: { tools } } = await request("tools/list");
+    assert.deepEqual(tools.map(({name}) => name).sort(), [
+      "calculate_density_area_flow", "calculate_pipe_friction", "calculate_water_storage"
+    ]);
+    // The combined worker must not expose drawing dispatch in local/unauthenticated mode.
+    const deniedDrawing = await call("consultx_pdf_inventory", {
+      project_id:"a".repeat(32), file_id:"b".repeat(32), request_id:"c".repeat(32), options:{page:1}
+    });
+    assert.ok(deniedDrawing.error || deniedDrawing.result?.isError === true);
+    assert.equal(deniedDrawing.result?.structuredContent?.artifact_id, undefined);
     assert.match(tools.find(({ name }) => name === "calculate_pipe_friction").description, /above 10 m\/s/);
-    for (const { name, inputSchema: { properties } } of tools) {
+    const uri = "ui://consultx/simulation-v1.html";
+    const resource = await request("resources/read", { uri });
+    const [widget] = resource.result.contents;
+    assert.equal(widget.mimeType, "text/html;profile=mcp-app");
+    assert.match(widget.text, /three@0\.160\.1/);
+    assert.deepEqual(widget._meta.ui.csp.resourceDomains, ["https://cdn.jsdelivr.net"]);
+    for (const { name, inputSchema: { properties }, _meta } of tools) {
+      assert.equal(_meta.ui.resourceUri, uri);
       const fields = Object.entries(properties).filter(([key]) => key !== "code_reference");
       const base = Object.fromEntries(fields.map(([key, { minimum }]) => [key, minimum]));
       assert.equal((await call(name, base)).result.structuredContent.approval, "NOT_APPROVED");
@@ -184,6 +205,7 @@ test("QA-001 and QA-003 enforce validation and velocity on direct Worker MCP req
       code_reference: { document: "SBC 801", edition: "2024", section: "fixture" }
     });
     assert.equal(result.structuredContent.usable_volume_m3, 6);
+    assert.equal(result.structuredContent.visualization_url, "http://127.0.0.1/simulation");
     assert.equal(result.structuredContent.code_reference.status, "SOURCE_UNAVAILABLE");
     assert.equal(result.structuredContent.approval, "NOT_APPROVED");
   } finally {
