@@ -1,3 +1,4 @@
+import simulationHtml from "./simulation.html";
 import { cadAccess } from "./cad-access.mjs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
@@ -16,6 +17,10 @@ import { createStagingOAuth, stagingOAuthReady, type OAuthBindings } from "./sta
 type Env = OAuthBindings & { RELEASE_CHANNEL: string; VERIFIED_CODE_REFERENCES?: KVNamespace };
 
 const VERSION = "1.0.0-staging.1";
+const VIEWER_URI = "ui://consultx/simulation-v1.html";
+const VIEWER_MIME = "text/html;profile=mcp-app";
+const THREE_ORIGIN = "https://cdn.jsdelivr.net";
+const viewerToolMetadata = { ui: { resourceUri: VIEWER_URI } };
 const responseHeaders = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 
 function result(value: Record<string, unknown>) {
@@ -26,7 +31,7 @@ function result(value: Record<string, unknown>) {
   };
 }
 
-function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<typeof cadAccess> = null) {
+function createServer(referenceStore: KVNamespace | undefined, origin: string, cad: ReturnType<typeof cadAccess> = null) {
   async function withReference(
     calculated: Record<string, unknown>,
     reference: z.output<typeof codeReferenceSchema> | undefined
@@ -34,6 +39,7 @@ function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<t
     const evidence = await getCodeReference(referenceStore, reference);
     return result({
       ...calculated,
+      visualization_url: new URL("/simulation", origin).href,
       code_reference: evidence,
       ...(evidence.status === "VERIFIED_REFERENCE_LOCATED" ? {
         reference_status: "Verified source locator found. Project applicability and compliance require engineering review."
@@ -42,6 +48,15 @@ function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<t
   }
 
   const server = new McpServer({ name: "consultx-engineering", version: VERSION });
+
+  server.registerResource("consultx-simulation", VIEWER_URI, { mimeType: VIEWER_MIME }, async () => ({
+    contents: [{
+      uri: VIEWER_URI,
+      mimeType: VIEWER_MIME,
+      text: simulationHtml,
+      _meta: { ui: { prefersBorder: true, csp: { resourceDomains: [THREE_ORIGIN] } } }
+    }]
+  }));
 
   if (cad) {
     const id = z.string().regex(/^[a-f0-9]{32}$/);
@@ -64,6 +79,7 @@ function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<t
     }
   }
   server.registerTool("calculate_water_storage", {
+    _meta: viewerToolMetadata,
     description: "Calculate theoretical usable water volume from a supplied constant total flow and duration. Does not determine code-required flow, duration, or gross tank size.",
     inputSchema: z.strictObject({
       flow_lpm: z.number().min(0.01).max(1_000_000),
@@ -73,6 +89,7 @@ function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<t
   }, ({ code_reference, ...args }) => withReference(calculateWaterStorage(args), code_reference));
 
   server.registerTool("calculate_density_area_flow", {
+    _meta: viewerToolMetadata,
     description: "Calculate density times area as a preliminary theoretical flow. Does not determine code density, remote area, sprinkler demand, or hose allowance.",
     inputSchema: z.strictObject({
       density_mm_min: z.number().min(0.01).max(100),
@@ -82,6 +99,7 @@ function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<t
   }, ({ code_reference, ...args }) => withReference(calculateDensityAreaFlow(args), code_reference));
 
   server.registerTool("calculate_pipe_friction", {
+    _meta: viewerToolMetadata,
     description: `Estimate steady water friction loss in a straight full pipe using SI Hazen-Williams. The tool rejects velocities above ${MAX_PIPE_VELOCITY_M_S} m/s as an operating limit. Low Reynolds numbers trigger a model applicability warning. Excludes fittings, elevation, valves, pump selection and network calculations.`,
     inputSchema: z.strictObject({
       flow_lpm: z.number().min(0.01).max(100_000),
@@ -96,7 +114,7 @@ function createServer(referenceStore: KVNamespace | undefined, cad: ReturnType<t
 }
 
 function mcpHandler(request: Request, env: Env, ctx: ExecutionContext) {
-  const handler = createMcpHandler(() => createServer(env.VERIFIED_CODE_REFERENCES, stagingOAuthReady(env, new URL(request.url).origin) ? cadAccess(env,ctx) : null), {
+  const handler = createMcpHandler(() => createServer(env.VERIFIED_CODE_REFERENCES, new URL(request.url).origin, stagingOAuthReady(env, new URL(request.url).origin) ? cadAccess(env, ctx) : null), {
     route: "/mcp",
     legacy: "stateless",
     responseMode: "auto"
@@ -109,6 +127,14 @@ export default {
     const url = new URL(request.url);
     const oauthReady = stagingOAuthReady(env, url.origin);
     const block = oauthReady ? null : releaseBlock(env.RELEASE_CHANNEL, url.hostname);
+    if (request.method === "GET" && url.pathname === "/simulation" &&
+        (oauthReady || (env.RELEASE_CHANNEL === "local" && block === null))) {
+      return new Response(simulationHtml, { headers: {
+        ...responseHeaders,
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+      } });
+    }
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({
         service: "ConsultX Engineering",
